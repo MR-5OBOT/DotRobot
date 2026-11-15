@@ -36,7 +36,7 @@ local optional = {
 		install = "nodejs + npm",
 	},
 	{ cmd = "spf", what = "the <leader>n file browser", install = "superfile" },
-	{ cmd = "tmux", what = "the <C-h/j/k/l> tmux navigation mappings" },
+	{ cmd = "tmux", what = "the <M-h/j/k/l> (Alt) tmux navigation mappings" },
 }
 
 ---@param cmd string|string[]

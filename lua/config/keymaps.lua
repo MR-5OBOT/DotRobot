@@ -15,6 +15,9 @@ keymap("i", "jk", "<ESC>", opts)
 keymap("n", "<Enter>", "<cmd>nohlsearch<CR>", opts)
 keymap("n", "<TAB>", ":bnext<CR>", { noremap = true, silent = true, desc = "Next buffer" })
 keymap("n", "<S-TAB>", ":bprevious<CR>", { noremap = true, silent = true, desc = "Previous buffer" }) -- Fixed description
+-- Alt+X closes the split, or quits on the last one (asks if unsaved). Insert mode too, where an
+-- unmapped Alt+X would act as Esc x and delete a character.
+keymap({ "n", "i" }, "<M-x>", "<Esc><cmd>confirm quit<CR>", { desc = "Close split / quit" })
 keymap("n", "<leader>mx", function()
 	local filename = vim.api.nvim_buf_get_name(0)
 	if filename == "" then
