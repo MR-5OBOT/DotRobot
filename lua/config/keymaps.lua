@@ -13,6 +13,9 @@ local keymap = vim.keymap.set
 -- 1. Navigation & Utility
 keymap("i", "jk", "<ESC>", opts)
 keymap("n", "<Enter>", "<cmd>nohlsearch<CR>", opts)
+-- PageUp/PageDown (keyd Caps+U/D) scroll half a page like Ctrl-U/D, never past the end
+keymap({ "n", "v" }, "<PageUp>", "<C-u>", opts)
+keymap({ "n", "v" }, "<PageDown>", "<C-d>", opts)
 keymap("n", "<TAB>", ":bnext<CR>", { noremap = true, silent = true, desc = "Next buffer" })
 keymap("n", "<S-TAB>", ":bprevious<CR>", { noremap = true, silent = true, desc = "Previous buffer" }) -- Fixed description
 -- Alt+X closes the split, or quits on the last one (asks if unsaved). Insert mode too, where an
