@@ -13,8 +13,7 @@ hl.monitor({
 	output = GIGABYTE,
 	-- Not 60Hz: at 1080p60 Intel sends grey blacks (limited range).
 	mode = "1920x1080@240",
-	-- Sound cutting out = HDMI link failing at 240Hz, likely the cable. Then use 144Hz:
-	-- mode = "modeline 325.44 1920 1928 1960 2000 1080 1083 1088 1130 +hsync -vsync",
+	-- Old sound cut-outs were the wrong HDMI slot. Slot 2 works fine at 240Hz.
 	-- Fixed, so it stays put when the laptop screen turns off. 1280 = 1920 / 1.5.
 	position = "1280x0",
 	scale = 1,
