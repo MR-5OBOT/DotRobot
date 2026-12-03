@@ -38,6 +38,7 @@ ShellRoot {
     Calculator { id: calc }                    // qs ipc call calc toggle
     PowerProfileMenu { id: powerProfile }      // qs ipc call powerprofile cycle
     Keymaps { id: keymaps }                    // qs ipc call keymaps toggle
+    LazyLoader { source: Quickshell.env("HOME") + "/repos/vimyx/Labels.qml"; active: true } // Receives vimyx commands and draws hints
 
     // One panel at a time: opening any widget closes the island's open surface
     // (the dashboard etc.) and every other widget; opening an island surface

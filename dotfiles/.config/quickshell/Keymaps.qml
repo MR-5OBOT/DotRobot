@@ -24,7 +24,7 @@ PanelWindow {
                     note: "Super = system · Shift moves · Ctrl resizes · Alt extras",
                     binds: [
                         ["Super + Return / Z", "Terminal / float terminal"],
-                        ["Super + Space", "App launcher"],
+                        ["Super + A", "App launcher"],
                         ["Super + D / B", "Dashboard / Battery"],
                         ["Super + I / Alt + I", "Network manager / Wi-Fi picker"],
                         ["Super + V / N / T", "Clipboard / notifications / bar peek"],
@@ -32,7 +32,7 @@ PanelWindow {
                         ["Super + P", "Pause everything playing / resume it"],
                         ["Super + Alt + N", "Restart Quickshell"],
                         ["Super + Alt + C / P", "Pick colour / power profile"],
-                        ["Super + Alt + F", "Click anywhere (grid, g = click)"],
+                        ["Super + Space", "Click labels (Shift = right click)"],
                         ["Super + S", "Quick fullscreen copy"],
                         ["Print", "Screenshot region or window (rishot)"]
                     ]

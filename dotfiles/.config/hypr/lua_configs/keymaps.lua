@@ -23,7 +23,7 @@ hl.bind(mainMod .. " + ALT + L", hl.dsp.exec_cmd(LOCK))
 -- Application Launchers
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("uwsm app -- kitty"))
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("uwsm app -- kitten quick-access-terminal")) -- shared float terminal (toggle)
-hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("qs ipc call launcher toggle"))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call launcher toggle"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(ISLAND .. ' home ""')) -- dashboard
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(ISLAND .. ' battery ""')) -- battery
 hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("kitty --class nmtui -e nmtui")) -- network manager (tui)
@@ -45,10 +45,12 @@ hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(SCRIPT .. "/screenshot.sh"))
 hl.bind("Print", hl.dsp.exec_cmd(RISHOT)) -- drag region or click a window
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(RISHOT)) -- same, Windows-style snip
 
--- Keyboard clicking (wl-kbptr grid): g = left click, h = right, Enter = move only
-hl.bind(mainMod .. " + ALT + F", hl.dsp.exec_cmd("pkill -x wl-kbptr || wl-kbptr"))
--- Split mode: arrows halve the area, g/h/b = left/right/middle click, Enter = move only, Backspace = undo
-hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("pkill -x wl-kbptr || wl-kbptr -o modes=split"))
+-- Keyboard clicking: load the hint-mode keys and bind the launcher.
+local vimyx = loadfile(os.getenv("HOME") .. "/repos/vimyx/vimyx.lua")
+if vimyx then
+	vimyx()
+	hl.bind(mainMod .. " + Space", hl.dsp.event("vimyx open"))
+end
 
 -- Volume & Brightness
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(SCRIPT .. "/volume.sh --inc"), { locked = true })

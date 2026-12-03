@@ -34,7 +34,6 @@ EOF
   run_step "Install paru (AUR helper)" "scripts/setup-aur-helper.sh"
   run_step "Install AUR packages" "scripts/install-packages.sh" aur
   run_step "Build Vencord with vimcord (vim keys in Vesktop)" "scripts/setup-vesktop-vim.sh"
-  run_step "Build wl-kbptr (SUPER+ALT+F keyboard clicking)" "scripts/setup-wl-kbptr.sh"
   run_step "Link dotfiles into \$HOME" "scripts/link-dotfiles.sh"
   run_step "Enable system services" "scripts/enable-services.sh"
   run_step "Set up zram sized for this machine" "scripts/setup-zram.sh"
