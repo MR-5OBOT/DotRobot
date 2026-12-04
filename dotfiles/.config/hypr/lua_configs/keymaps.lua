@@ -49,7 +49,7 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(RISHOT)) -- same, Windows-sty
 local vimyx = loadfile(os.getenv("HOME") .. "/repos/vimyx/vimyx.lua")
 if vimyx then
 	vimyx()
-	hl.bind(mainMod .. " + Space", hl.dsp.event("vimyx open"))
+	hl.bind(mainMod .. " + Space", hl.dsp.submap("vimyx"))
 end
 
 -- Volume & Brightness
