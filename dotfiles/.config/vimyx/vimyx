@@ -1,0 +1,8 @@
+#!/bin/sh
+
+case "$#:$1" in
+  0:|1:open) exec qs ipc call vimyx open ;;
+  1:close) exec qs ipc call vimyx close ;;
+  1:-h|1:--help) echo 'Usage: vimyx [open|close|--help]' ;;
+  *) echo 'Usage: vimyx [open|close|--help]' >&2; exit 2 ;;
+esac

@@ -46,7 +46,7 @@ hl.bind("Print", hl.dsp.exec_cmd(RISHOT)) -- drag region or click a window
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(RISHOT)) -- same, Windows-style snip
 
 -- Keyboard clicking: load the hint-mode keys and bind the launcher.
-local vimyx = loadfile(os.getenv("HOME") .. "/repos/vimyx/vimyx.lua")
+local vimyx = loadfile(os.getenv("HOME") .. "/.config/vimyx/vimyx.lua")
 if vimyx then
 	vimyx()
 	hl.bind(mainMod .. " + Space", hl.dsp.submap("vimyx"))
