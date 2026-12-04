@@ -26,7 +26,7 @@ PanelWindow {
                         ["Super + Return / Z", "Terminal / float terminal"],
                         ["Super + A", "App launcher"],
                         ["Super + D / B", "Dashboard / Battery"],
-                        ["Super + I / Alt + I", "Network manager / Wi-Fi picker"],
+                        ["Super + I / Alt + I", "Network manager / full editor"],
                         ["Super + V / N / T", "Clipboard / notifications / bar peek"],
                         ["Super + = / /", "Calculator / this sheet"],
                         ["Super + P", "Pause everything playing / resume it"],
