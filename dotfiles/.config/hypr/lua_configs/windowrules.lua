@@ -68,7 +68,6 @@ hl.window_rule({
 local float_classes = {
 	"Tk",
 	"file-roller",
-	"qt5ct",
 }
 for _, cls in ipairs(float_classes) do
 	hl.window_rule({ match = { class = "^(" .. cls .. ")$" }, float = true })
