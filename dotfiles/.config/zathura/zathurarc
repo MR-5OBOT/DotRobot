@@ -5,7 +5,8 @@ set statusbar-home-tilde true
 set font "IosevkaTerm Nerd Font"
 
 set adjust-open width
-set recolor true
+# pages in their real colors; Ctrl-r switches to the dark recolor below
+set recolor false
 set recolor-keephue true
 map <C-Tab> toggle_statusbar
 set guioptions "s"

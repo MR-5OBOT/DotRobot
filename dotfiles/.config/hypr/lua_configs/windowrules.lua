@@ -16,6 +16,7 @@ hl.window_rule({ match = { class = "(?i).*tradingview.*" }, workspace = 4 })
 hl.window_rule({ match = { title = "(?i).*tradingview.*" }, workspace = 4 })
 hl.window_rule({ match = { class = "(?i)^gimp.*$" }, workspace = 5 })
 hl.window_rule({ match = { class = "(?i)^(blender|org[.]blender[.]blender)$" }, workspace = 7 })
+hl.window_rule({ match = { class = "^(org.pwmt.zathura)$" }, workspace = 10 })
 
 -- Floating rules with size/center
 hl.window_rule({
