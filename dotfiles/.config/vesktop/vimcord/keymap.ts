@@ -9,11 +9,11 @@ import { Message } from "@vencord/discord-types";
 import { Alerts, ChannelStore, MessageActions, openUserProfileModal, PermissionsBits, PermissionStore, SelectedGuildStore, UserStore } from "@webpack/common";
 
 import * as cursor from "./cursor";
-import { disconnectVoice, focusComposer, keybind, markUnread, messageShortcut, openReactionPicker, startCall, toast, toggleCamera, toggleMembers, toggleStream } from "./discord";
+import { disconnectVoice, focusComposer, keybind, logger, markUnread, messageShortcut, openReactionPicker, startCall, toast, toggleCamera, toggleMembers, toggleStream } from "./discord";
 import { hasAudio, hasVideo, playAudio, playVideo } from "./media";
 import * as panes from "./panes";
 import * as picker from "./picker";
-import { settings } from "./settings";
+import { Native, settings } from "./settings";
 
 export interface Binding {
     /** keys in vim notation: "gg", "<C-d>", "<Space>e" */
@@ -69,10 +69,16 @@ const openLink = onMessage(m => {
     else toast("no link in this message");
 });
 
-// Enter on a message plays its video (again to pause), or else opens its link like o
+// Enter on a message plays its video (again to pause), or opens its PDF in the system's PDF app, or else its link like o
 const openOrPlay = onMessage(m => {
     const li = cursor.currentEl();
-    if (!(li && (hasVideo(m) && playVideo(li) || hasAudio(m) && playAudio(li)))) openLink();
+    if (li && (hasVideo(m) && playVideo(li) || hasAudio(m) && playAudio(li))) return;
+    const pdf = m.attachments?.find(a => a.content_type?.startsWith("application/pdf"));
+    if (pdf) Native.openPdf(pdf.url, pdf.filename).catch(e => {
+        toast(`couldn't open ${pdf.filename}`);
+        logger.error("open PDF", e);
+    });
+    else openLink();
 });
 
 function toggle(key: "hideChannels" | "hideServers" | "hideHeader") {
@@ -169,7 +175,7 @@ export const bindings: Binding[] = [
     { keys: "l", group: "Panes", desc: "Pane right", run: () => panes.step(1) },
     { keys: "<Tab>", group: "Panes", desc: "Next pane", run: () => panes.cycle(1) },
     { keys: "<S-Tab>", group: "Panes", desc: "Previous pane", run: () => panes.cycle(-1) },
-    // on a message, Enter plays its video or voice message, or opens its link
+    // on a message, Enter plays its video or voice message, opens its PDF, or opens its link
     { keys: "<CR>", group: "Panes", desc: "Open, play or link", run: () => panes.inList() ? panes.open() : openOrPlay() },
     { keys: "<Space>e", group: "Layout", desc: "Toggle channels", run: () => toggle("hideChannels") },
     { keys: "<Space>m", group: "Layout", desc: "Toggle members", run: toggleMembers },

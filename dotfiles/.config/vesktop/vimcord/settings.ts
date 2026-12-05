@@ -11,7 +11,7 @@ import * as cursor from "./cursor";
 import { logger } from "./discord";
 import * as panes from "./panes";
 
-const Native = VencordNative.pluginHelpers.VimCord as PluginNative<typeof import("./native")>;
+export const Native = VencordNative.pluginHelpers.VimCord as PluginNative<typeof import("./native")>;
 
 function applyHidden() {
     panes.setHidden({ servers: settings.store.hideServers, channels: settings.store.hideChannels });
