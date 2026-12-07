@@ -75,7 +75,9 @@ PanelWindow {
                         ["Caps + U / D", "Scroll up / down"],
                         ["Caps + G / Shift + G", "Top / bottom"],
                         ["Caps + 0 / $", "Line start / end"],
-                        ["Caps + - / = / Space", "Volume down / up, toggle mic mute"]
+                        ["Caps + - / =", "Volume down / up"],
+                        ["Caps + Space", "Toggle mic mute"],
+                        ["Caps", "Tap: normal Caps Lock"]
                     ]
                 }],
                 [{
