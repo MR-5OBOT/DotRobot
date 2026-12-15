@@ -43,6 +43,22 @@ link_ponytail_config() {
     "${XDG_CONFIG_HOME:-${HOME}/.config}/ponytail/config.json"
 }
 
+# One global rules file for both tools.
+link_instructions() {
+  symlink_path "${CLAUDE_DOTFILES}/AGENTS.md" "${CLAUDE_DIR}/CLAUDE.md"
+  symlink_path "${CLAUDE_DOTFILES}/AGENTS.md" "${CODEX_HOME:-${HOME}/.codex}/AGENTS.md"
+}
+
+# Claude Code reads ~/.claude/skills, Codex reads ~/.agents/skills.
+link_skills() {
+  local skill
+
+  for skill in "${CLAUDE_DOTFILES}"/skills/*; do
+    symlink_path "${skill}" "${CLAUDE_DIR}/skills/${skill##*/}"
+    symlink_path "${skill}" "${HOME}/.agents/skills/${skill##*/}"
+  done
+}
+
 # Each plugins.txt line: <plugin@marketplace> <marketplace GitHub repo>.
 install_plugins() {
   local plugin repo installed markets
@@ -92,6 +108,8 @@ install_codex_plugins() {
 main() {
   set_statusline
   link_ponytail_config
+  link_instructions
+  link_skills
   install_plugins
   install_codex_plugins
 }
