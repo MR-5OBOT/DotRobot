@@ -23,7 +23,7 @@ Shared by Claude Code and Codex.
 
 - Search first, then read only the lines you need. Don't re-read files.
 - Keep command output short: filter logs, show only failures.
-- Use subagents only when I ask.
+- Use subagents (parallel agents) on big jobs without asking: bug hunts, full or deep reviews, audits, and large features that split into separate parts. Give each agent one part, then have one more agent check all their findings, drop false ones and rank the rest. Never use them for simple or small tasks.
 
 ## Finish
 
