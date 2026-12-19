@@ -10,6 +10,7 @@ import "../components"
  * Calendar surface: the month grid and an event editor that grows out to the
  * right when a day is picked. Weather now lives in its own surface.
  *
+ * A clock header (time, weekday, date, quarter) sits on top; Super+T opens here.
  * The centre is the month grid (header with month/year and prev/next nav, weekday
  * row, day cells sized to exactly the rows the month needs). Today keeps its warm
  * frame and the Ame ring; a day that holds a stored event marks its number warm
@@ -226,9 +227,74 @@ PillSurface {
         anchors.bottom: parent.bottom
         width: root.gridW
 
+        // Clock header: time left, weekday / date / quarter right.
+        Item {
+            id: clock
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: Math.max(timeLabel.height, dateCol.height)
+
+            Text {
+                id: timeLabel
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                text: root.loc.toString(root.today, "HH:mm")
+                color: Theme.bright
+                font.family: Theme.font
+                font.pixelSize: 43 * root.s
+                font.weight: Font.Light
+            }
+
+            Column {
+                id: dateCol
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 3 * root.s
+                spacing: 2 * root.s
+
+                Text {
+                    anchors.right: parent.right
+                    text: root.loc.toString(root.today, "dddd")
+                    color: Theme.vermLit
+                    font.family: Theme.font
+                    font.pixelSize: 9 * root.s
+                    font.weight: Font.DemiBold
+                    font.capitalization: Font.AllUppercase
+                    font.letterSpacing: 1.0 * root.s
+                }
+                Text {
+                    anchors.right: parent.right
+                    text: root.loc.toString(root.today, "d MMMM yyyy")
+                    color: Theme.cream
+                    font.family: Theme.font
+                    font.pixelSize: 12 * root.s
+                    font.weight: Font.Medium
+                }
+                Text {
+                    anchors.right: parent.right
+                    text: "Q" + (Math.floor(root.today.getMonth() / 3) + 1)
+                    color: Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: 9 * root.s
+                }
+            }
+        }
+
+        Rectangle {
+            id: clockDivider
+            anchors.top: clock.bottom
+            anchors.topMargin: 12 * root.s
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: Theme.hair
+        }
+
         Item {
             id: header
-            anchors.top: parent.top
+            anchors.top: clockDivider.bottom
+            anchors.topMargin: 10 * root.s
             anchors.left: parent.left
             anchors.right: parent.right
             height: 24 * root.s

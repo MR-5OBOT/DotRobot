@@ -28,7 +28,7 @@ PanelWindow {
                         ["Super + D", "Dashboard"],
                         ["Super + B", "Battery"],
                         ["Super + I / Alt + I", "Network manager / full editor"],
-                        ["Super + V / N / T", "Clipboard / notifications / bar peek"],
+                        ["Super + V / N / T", "Clipboard / notifications / calendar"],
                         ["Super + =", "Calculator"],
                         ["Super + /", "This sheet"],
                         ["Super + P", "Pause everything playing / resume it"],
