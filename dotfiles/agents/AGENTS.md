@@ -23,7 +23,9 @@ Shared by Claude Code and Codex.
 
 - Search first, then read only the lines you need. Don't re-read files.
 - Keep command output short: filter logs, show only failures.
-- Use subagents (parallel agents) on big jobs without asking: bug hunts, full or deep reviews, audits, and large features that split into separate parts. Give each agent one part, then have one more agent check all their findings, drop false ones and rank the rest. Never use them for simple or small tasks.
+- Subagents cost time and tokens: each one re-reads what it needs, then you read its report. Use them without asking only when a big job splits into large parts that don't depend on each other (a bug hunt or review across separate modules, a big feature with separate pieces). Not for work you can finish in a few tool calls.
+- Don't add an agent to re-check the others. Drop false findings and rank the rest yourself: check each one against the code it names, without redoing the agent's search.
+- When you delegate: brief each agent once, clearly; start parallel agents in one message; use one agent when one is enough.
 
 ## Finish
 
