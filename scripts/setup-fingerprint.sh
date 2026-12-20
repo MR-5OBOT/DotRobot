@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # setup-fingerprint.sh - fingerprint auth from zero on Arch + Hyprland.
 #
-# Detects the reader, installs fprintd/libfprint, confirms the device is
-# actually supported, enrolls a finger, and optionally wires up sudo.
+# Installs fprintd/libfprint, detects a supported reader, enrolls a finger,
+# and optionally wires up sudo.
 #
 # hyprlock needs no PAM changes - it talks to fprintd over D-Bus. The
 # relevant config already lives in dotfiles/.config/hypr/hyprlock.conf
@@ -21,51 +21,31 @@ FINGER=right-index-finger
 command -v pacman >/dev/null || die "this script targets Arch (pacman not found)"
 [[ $EUID -eq 0 ]] && die "run as your normal user, not root - enrollment is per-user"
 
-# ---------------------------------------------------------------- 1. detect
-log "Looking for a fingerprint reader"
-READER=""
-for d in /sys/bus/usb/devices/*/; do
-    [[ -f "$d/idVendor" ]] || continue
-    name=$(cat "$d/product" 2>/dev/null || echo "")
-    if [[ "$name" == *[Ff]ingerprint* ]]; then
-        READER="$(cat "$d/idVendor"):$(cat "$d/idProduct")"
-        log "found $READER  ($name)"
-        break
-    fi
-done
-if [[ -z "$READER" ]]; then
-    warn "no USB fingerprint reader found, skipping. If yours is not USB, check 'dmesg | grep -i finger'."
-    exit 0
-fi
-
-# --------------------------------------------------------------- 2. install
+# ---------------------------------------------------------------- 1. install
 log "Installing fprintd + libfprint"
 pacman_install fprintd libfprint || die "install failed"
 log "installed"
 
-# ------------------------------------------------------- 3. verify support
-# Ask fprintd directly rather than grepping libfprint's udev rules - those
-# rules only cover SPI binding and list no USB IDs at all. If libfprint has
-# no driver for the chip, fprintd reports zero devices.
-log "Checking whether libfprint has a driver for $READER"
-DEVLIST=$(fprintd-list "$USER" 2>&1)
-if grep -qE "found [1-9][0-9]* device" <<<"$DEVLIST"; then
-    DEVNAME=$(sed -n 's/.* \(for\|on\) \(.*\)\.$/\2/p' <<<"$DEVLIST" | head -1)
-    log "fprintd claims it${DEVNAME:+: $DEVNAME}"
-else
-    warn "fprintd reports no usable device for $READER"
-    warn "Your libfprint may predate support for this chip. Options:"
-    warn "  - check https://fprint.freedesktop.org/supported-devices.html"
-    warn "  - try libfprint-git from the AUR"
-    warn "  - some older Goodix chips need the out-of-tree TOD driver"
-    die "unsupported device, stopping before enrollment"
+# ---------------------------------------------------------- 2. detect reader
+log "Looking for a fingerprint reader with fprintd"
+DEVSTATUS=0
+DEVLIST=$(LC_ALL=C fprintd-list "$USER" 2>&1) || DEVSTATUS=$?
+if grep -qiE 'NoSuchDevice|No devices available|found 0 devices' <<<"$DEVLIST"; then
+    warn "No supported fingerprint reader found; skipping enrollment."
+    warn "Check https://fprint.freedesktop.org/supported-devices.html for device support."
+    exit 0
+elif [[ $DEVSTATUS -ne 0 ]] || ! grep -qE "found [1-9][0-9]* device" <<<"$DEVLIST"; then
+    warn "$DEVLIST"
+    die "Could not check fingerprint readers with fprintd."
 fi
+DEVNAME=$(sed -n 's/.* \(for\|on\) \(.*\)\.$/\2/p' <<<"$DEVLIST" | head -1)
+log "Fingerprint reader found${DEVNAME:+: $DEVNAME}"
 
 # ---------------------------------------------------------------- 4. enroll
 log "Checking enrollment for $USER"
-if fprintd-list "$USER" 2>/dev/null | grep -q "^Fingerprints for"; then
+if grep -q "^Fingerprints for" <<<"$DEVLIST"; then
     log "already enrolled:"
-    fprintd-list "$USER" 2>/dev/null | grep '^ - #' || true
+    grep '^ - #' <<<"$DEVLIST" || true
 else
     log "Enrolling $FINGER - lift and re-place your finger repeatedly"
     log "Center the pad of the finger; a Match-on-Chip sensor may want 15-20 scans"
