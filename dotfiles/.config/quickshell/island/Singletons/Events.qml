@@ -25,9 +25,9 @@ import Quickshell.Io
  * the rest stay one-off, and the healed list is persisted so it sticks.
  *
  * A bare array is simpler than a JsonAdapter for a growing list: read the text,
- * JSON.parse, mutate the array, JSON.stringify back through setText. Every parse
- * is guarded so a truncated or corrupt file never throws and never wipes the
- * singleton — a bad read just leaves the last good `events` in place.
+ * JSON.parse, mutate the array, JSON.stringify back through setText.
+ * shortcut: a corrupt events file resets the list and the next save can overwrite
+ * it; preserve unreadable files if the calendar becomes important for regular use.
  *
  * Ids come from a monotonic counter seeded past the highest id already on disk,
  * so every add is uniquely addressable for remove() even within the same minute.
