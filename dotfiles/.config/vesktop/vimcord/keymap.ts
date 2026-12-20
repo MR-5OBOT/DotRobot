@@ -150,12 +150,12 @@ export function searchKeys(prefix: string) {
     picker.openList(prefix ? `Keys: ${prefix.replaceAll("<Space>", "␣ ").trim()}` : "Keys", items, () => { });
 }
 
-// / searches what's focused: this server's channels (or DMs), your servers, or else Discord's message search
+// / searches what's focused: channels, servers, or messages in the current channel
 function search() {
     const p = panes.current();
     if (p === "channels") picker.open("channels", () => panes.focus("messages"));
     else if (p === "servers") picker.open("servers", () => panes.focus("channels"));
-    else keybind("FOCUS_SEARCH", "mod+f");
+    else picker.openMessages(() => panes.focus("messages"));
 }
 
 // J / K: the next or previous server in the servers pane, else channel; a focused list's highlight follows
@@ -240,7 +240,7 @@ export const bindings: Binding[] = [
     { keys: "gi", group: "Going places", desc: "First unread", run: () => keybind("JUMP_TO_FIRST_UNREAD") },
     { keys: "<Space>ur", group: "Going places", desc: "First unread", run: () => keybind("JUMP_TO_FIRST_UNREAD") },
     { keys: "<Space><Space>", group: "Going places", desc: "Quick switcher", run: () => keybind("QUICKSWITCHER_SHOW") },
-    { keys: "/", group: "Going places", desc: "Search here", run: search },
+    { keys: "/", group: "Going places", desc: "Search focused pane", run: search },
     { keys: "<Space>sg", group: "Going places", desc: "Search everywhere", run: () => keybind("FOCUS_SEARCH", "mod+shift+f") },
 
     // voice

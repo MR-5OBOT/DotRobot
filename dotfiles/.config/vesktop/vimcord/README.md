@@ -35,7 +35,8 @@ Then enable **VimCord** in Vencord's plugin settings and restart Discord. To upd
 | `Tab` / `Shift-Tab` | next / previous pane (wraps around) |
 | `h` / `l` | pane to the left / right |
 | `Enter` | open the highlighted server, channel, member or friend |
-| `/` | in the channels or servers pane: fuzzy-find in it |
+| `/` | in the channels or servers pane: fuzzy-find in it (servers start with the most recently used) |
+| `/` | in the messages pane: search this channel; Page Up / Page Down changes results page |
 | `Space e` / `Space m` | hide / show channels, members |
 | `Space u` | UI toggles: `e` channels, `m` members, `s` servers, `h` channel header |
 | `Space z` | zoom: only the chat and header (`Space u h` hides the header too) |
