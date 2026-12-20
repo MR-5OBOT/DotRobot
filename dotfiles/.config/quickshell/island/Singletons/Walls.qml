@@ -52,6 +52,8 @@ Singleton {
     Process {
         id: applyProc
         onExited: function(code) {
+            if (code !== 0)
+                Quickshell.execDetached(["notify-send", "-a", "Wallpaper", "Wallpaper change failed"]);
             if (root.queuedApplies.length) {
                 var next = root.queuedApplies[0];
                 root.queuedApplies = root.queuedApplies.slice(1);

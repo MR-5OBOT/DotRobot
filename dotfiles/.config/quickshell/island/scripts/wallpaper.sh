@@ -47,10 +47,9 @@ map_put() {
 map_put_all() {
     local o
     mkdir -p "$(dirname "$MAP")"
-    : > "$MAP.tmp"
-    for o in $(outputs); do
-        printf '%s\t%s\n' "$o" "$1" >> "$MAP.tmp"
-    done
+    while IFS= read -r o; do
+        printf '%s\t%s\n' "$o" "$1"
+    done <<< "$2" > "$MAP.tmp"
     mv "$MAP.tmp" "$MAP"
 }
 
@@ -136,13 +135,19 @@ pic="${2:-}"
 target="${3:-}"
 [ "$target" = "all" ] && target=""
 
-ensure_daemon || exit 0
+ensure_daemon || exit 1
+
+if [ -z "$target" ]; then
+    monitors=$(outputs)
+    [ -n "$monitors" ] || exit 1
+fi
+
+apply_visual "$pic" "$target"
 
 if [ -n "$target" ]; then
     map_put "$target" "$pic"
 else
-    map_put_all "$pic"
+    map_put_all "$pic" "$monitors"
 fi
 
-apply_visual "$pic" "$target"
 palette_update
