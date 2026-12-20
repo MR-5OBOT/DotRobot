@@ -106,7 +106,8 @@ ShellRoot {
     property var hoverWindow: null
     property var windowRects: []
     property bool dialogMode: false
-    property string savedAuto: ""
+    property bool exporting: false
+    property string saveTemp: ""
 
     function textSize() { return activeWidth * 5 + 8; }
 
@@ -436,6 +437,8 @@ ShellRoot {
 
     /** The temporary capture is deleted only after it reaches the clipboard. */
     function doCopy() {
+        if (root.exporting) return;
+        root.exporting = true;
         var target = root.tmpDir + "/rishot-copy-" + Date.now() + ".png";
         grabTo(target, function (ok) {
             if (ok) copyProc.run(target);
@@ -444,13 +447,29 @@ ShellRoot {
     }
 
     function doSave() {
-        var auto = root.defaultPath;
-        grabTo(auto, function (ok) {
-            if (!ok) { root.finish("Capture failed", "", true, ""); return; }
-            root.savedAuto = auto;
-            root.dialogMode = true;
-            saveDialog.open();
-        });
+        if (root.exporting) return;
+        root.exporting = true;
+        saveTempProc.running = true;
+    }
+
+    // Stage the frozen capture privately before hiding the overlay for the dialog.
+    Process {
+        id: saveTempProc
+        command: ["mktemp", "--suffix=.png", root.tmpDir + "/rishot-save-XXXXXXXX"]
+        stdout: StdioCollector { id: saveTempOut }
+        onExited: (code) => {
+            if (code !== 0) { root.finish("Capture failed", "", true, ""); return; }
+            root.saveTemp = saveTempOut.text.trim();
+            root.grabTo(root.saveTemp, function (ok) {
+                if (!ok) {
+                    Quickshell.execDetached(["rm", "-f", "--", root.saveTemp]);
+                    root.finish("Capture failed", "", true, "");
+                    return;
+                }
+                root.dialogMode = true;
+                saveDialog.open();
+            });
+        }
     }
 
     function afterSave(path) {
@@ -461,28 +480,35 @@ ShellRoot {
         id: saveDialog
         stdout: StdioCollector { id: saveOut }
         function open() {
-            command = ["kdialog", "--getsavefilename", root.savedAuto, "*.png"];
+            command = ["kdialog", "--getsavefilename", root.defaultPath, "*.png"];
             running = true;
         }
         onExited: (code) => {
             var chosen = saveOut.text.trim();
             console.log("rishot: kdialog exit " + code + " path=" + JSON.stringify(chosen));
-            if (code === 0 && chosen.length > 0) {
-                if (chosen !== root.savedAuto) copyFileProc.run(root.savedAuto, chosen);
-                else root.afterSave(root.savedAuto);
-            } else {
-                root.dialogMode = false;
-            }
+            saveFileProc.run(code === 0 && chosen.length > 0 ? chosen : "");
         }
     }
 
     Process {
-        id: copyFileProc
+        id: saveFileProc
         property string dst: ""
-        function run(src, d) { dst = d; command = ["cp", "--", src, d]; running = true; }
+        function run(d) {
+            dst = d;
+            command = d ? ["mv", "-T", "--", root.saveTemp, d] : ["rm", "-f", "--", root.saveTemp];
+            running = true;
+        }
         onExited: (code) => {
-            if (code === 0) root.afterSave(dst);
-            else root.finish("Save failed", root.pretty(root.savedAuto), true, root.savedAuto);
+            if (code !== 0) {
+                root.finish(dst ? "Save failed" : "Cleanup failed", root.pretty(root.saveTemp), true, root.saveTemp);
+                return;
+            }
+            root.saveTemp = "";
+            if (dst) root.afterSave(dst);
+            else {
+                root.exporting = false;
+                root.dialogMode = false;
+            }
         }
     }
 
