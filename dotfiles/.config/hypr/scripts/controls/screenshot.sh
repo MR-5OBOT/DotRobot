@@ -1,7 +1,9 @@
 #!/bin/bash
 # Quick screenshot capture: grabs the active monitor directly and copies to clipboard
 
-dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+pictures="${XDG_PICTURES_DIR:-}"
+[ -n "$pictures" ] || pictures=$(xdg-user-dir PICTURES 2>/dev/null) || pictures=""
+dir="${pictures:-$HOME/Pictures}/Screenshots"
 mkdir -p "$dir" || exit 1
 file=$(mktemp --suffix=.png "$dir/shot-$(date +'%Y%m%d-%H%M%S')-XXXXXXXX") || exit 1
 
