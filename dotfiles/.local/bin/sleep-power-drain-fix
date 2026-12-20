@@ -66,30 +66,27 @@ status() {
 
 on() {
   check_grub
-  if has_param "${GRUB_DEFAULT}"; then
-    echo "already on"
-    return
+  if ! has_param "${GRUB_DEFAULT}"; then
+    if ! needs_fix; then
+      echo "skipped: this laptop doesn't have the problem this fixes (needs an SSD behind Intel VMD and firmware that forbids OS ASPM control)"
+      return
+    fi
+    # a file missing its last newline would glue our line onto its last one
+    [[ -z $(tail -c1 "${GRUB_DEFAULT}") ]] || echo | sudo tee -a "${GRUB_DEFAULT}" >/dev/null
+    # shellcheck disable=SC2016 # grub-mkconfig expands it when it sources /etc/default/grub
+    printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} %s" %s\n' "${PARAM}" "${MARK}" | sudo tee -a "${GRUB_DEFAULT}" >/dev/null
   fi
-  if ! needs_fix; then
-    echo "skipped: this laptop doesn't have the problem this fixes (needs an SSD behind Intel VMD and firmware that forbids OS ASPM control)"
-    return
-  fi
-  # a file missing its last newline would glue our line onto its last one
-  [[ -z $(tail -c1 "${GRUB_DEFAULT}") ]] || echo | sudo tee -a "${GRUB_DEFAULT}" >/dev/null
-  # shellcheck disable=SC2016 # grub-mkconfig expands it when it sources /etc/default/grub
-  printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} %s" %s\n' "${PARAM}" "${MARK}" | sudo tee -a "${GRUB_DEFAULT}" >/dev/null
+  # Always regenerate, including retries after an earlier grub-mkconfig failure.
   sudo grub-mkconfig -o /boot/grub/grub.cfg
   echo "fix on: reboot to apply"
 }
 
 off() {
   check_grub
-  if ! has_param "${GRUB_DEFAULT}"; then
-    echo "already off"
-    return
+  if has_param "${GRUB_DEFAULT}"; then
+    sudo sed -i "/${MARK}\$/d" "${GRUB_DEFAULT}"
+    has_param "${GRUB_DEFAULT}" && echo "warning: ${PARAM} is also set by hand in ${GRUB_DEFAULT}; remove it there too"
   fi
-  sudo sed -i "/${MARK}\$/d" "${GRUB_DEFAULT}"
-  has_param "${GRUB_DEFAULT}" && echo "warning: ${PARAM} is also set by hand in ${GRUB_DEFAULT}; remove it there too"
   sudo grub-mkconfig -o /boot/grub/grub.cfg
   echo "fix off: reboot to apply"
 }
