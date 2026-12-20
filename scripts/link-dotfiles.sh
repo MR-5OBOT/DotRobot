@@ -51,7 +51,6 @@ main() {
   # stays a real directory and only the repo's unit files are linked in.
   link_children "${DOTFILES_DIR}/.config/systemd/user" "${HOME}/.config/systemd/user"
   link_children "${DOTFILES_DIR}/.local/bin" "${HOME}/.local/bin"
-  link_children "${DOTFILES_DIR}/.local/share/applications" "${HOME}/.local/share/applications"
   link_children "${DOTFILES_DIR}/.local/share/themes" "${HOME}/.local/share/themes"
   link_children "${DOTFILES_DIR}/.local/share/color-schemes" "${HOME}/.local/share/color-schemes"
 
