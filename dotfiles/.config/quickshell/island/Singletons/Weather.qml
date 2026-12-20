@@ -5,9 +5,8 @@ import Quickshell.Io
 
 /**
  * Live weather for Home's clock card, served by Open-Meteo with no API key.
- * Location resolves once and is cached so a restart never re-hits the network for
- * coordinates: one keyless HTTPS lookup (ipinfo.io) gives the city and its
- * coordinates from this machine's IP. Once coordinates are known the forecast runs immediately and then every
+ * Cached coordinates allow an immediate forecast while a fresh IP lookup
+ * (ipinfo.io) resolves the city and its coordinates. The forecast runs immediately and then every
  * 20 minutes, exposing the current conditions plus a 5-day daily strip.
  *
  * Everything is async through `Process` + `curl`, mirroring how Sysmon and Devices
@@ -29,12 +28,13 @@ Singleton {
     property int tempNow: 0
     property int codeNow: 0
     property bool isDay: true
-    property string city: ""
+    property string city: "" // City paired with the last good forecast.
     property var daily: []
     property bool ready: false
 
     property real lat: 0
     property real lon: 0
+    property string locationCity: ""
     property bool located: false
 
     /**
@@ -83,9 +83,9 @@ Singleton {
         return "Cloudy";
     }
 
-    /** Persist resolved coordinates so a restart skips the location round-trip. */
+    /** Persist resolved coordinates so a restart can fetch weather immediately. */
     function writeLoc() {
-        locCache.setText(JSON.stringify({ city: root.city, lat: root.lat, lon: root.lon }));
+        locCache.setText(JSON.stringify({ city: root.locationCity, lat: root.lat, lon: root.lon }));
     }
 
     /**
@@ -94,6 +94,7 @@ Singleton {
      */
     function writeWeather() {
         weatherCache.setText(JSON.stringify({
+            city: root.city,
             tempNow: root.tempNow,
             codeNow: root.codeNow,
             isDay: root.isDay,
@@ -119,6 +120,7 @@ Singleton {
         try {
             var c = JSON.parse(weatherCache.text());
             if (c && typeof c.codeNow === "number") {
+                root.city = typeof c.city === "string" ? c.city : root.locationCity;
                 root.tempNow = c.tempNow || 0;
                 root.codeNow = c.codeNow;
                 root.isDay = c.isDay !== false;
@@ -140,6 +142,8 @@ Singleton {
     function fetchWeather() {
         if (!root.needed || !located || wxProc.running)
             return;
+        wxProc.requestLat = root.lat;
+        wxProc.requestLon = root.lon;
         wxProc.running = true;
     }
 
@@ -162,16 +166,16 @@ Singleton {
      * The cached forecast already made `ready` true, so the arm shows instantly.
      */
     Component.onCompleted: {
-        root.loadWeatherCache();
         try {
             var c = JSON.parse(locCache.text());
             if (c && typeof c.lat === "number" && typeof c.lon === "number") {
-                root.city = c.city || "";
+                root.locationCity = c.city || "";
                 root.lat = c.lat;
                 root.lon = c.lon;
                 root.located = true;
             }
         } catch (e) {}
+        root.loadWeatherCache();
     }
 
     FileView {
@@ -211,7 +215,7 @@ Singleton {
                     var d = JSON.parse(this.text);
                     var ll = String(d.loc || "").split(",").map(Number);   // "lat,lon"
                     if (ll.length === 2 && !isNaN(ll[0]) && !isNaN(ll[1])) {
-                        root.city = d.city || "";
+                        root.locationCity = d.city || "";
                         root.lat = ll[0];
                         root.lon = ll[1];
                         root.located = true;
@@ -225,41 +229,49 @@ Singleton {
 
     Process {
         id: wxProc
+        property real requestLat: 0
+        property real requestLon: 0
         command: ["curl", "-s", "--max-time", "10",
-            "https://api.open-meteo.com/v1/forecast?latitude=" + root.lat
-            + "&longitude=" + root.lon
+            "https://api.open-meteo.com/v1/forecast?latitude=" + requestLat
+            + "&longitude=" + requestLon
             + "&current=temperature_2m,weather_code,is_day"
             + "&daily=weather_code,temperature_2m_max&forecast_days=5&timezone=auto"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var d = JSON.parse(this.text);
-                    var cur = d.current;
-                    if (!cur)
-                        return;
-                    var days = [];
-                    var dd = d.daily;
-                    if (dd && dd.time && dd.weather_code && dd.temperature_2m_max) {
-                        var dn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-                        var m = Math.min(dd.time.length, dd.weather_code.length, dd.temperature_2m_max.length);
-                        for (var j = 0; j < m; j++) {
-                            days.push({
-                                // "T00:00" reads the date as local midnight; a bare "YYYY-MM-DD" is UTC and lands a day early west of it
-                                date: dd.time[j],
-                                day: dn[new Date(dd.time[j] + "T00:00").getDay()],
-                                code: dd.weather_code[j],
-                                temp: Math.round(dd.temperature_2m_max[j])
-                            });
-                        }
-                    }
-                    root.tempNow = Math.round(cur.temperature_2m);
-                    root.codeNow = cur.weather_code;
-                    root.isDay = cur.is_day === 1;
-                    root.daily = days;
-                    root.ready = true;
-                    root.writeWeather();
-                } catch (e) {}
+        stdout: StdioCollector { id: wxOut }
+        onExited: function(code) {
+            if (requestLat !== root.lat || requestLon !== root.lon) {
+                root.fetchWeather();
+                return;
             }
+            if (code !== 0)
+                return;
+            try {
+                var d = JSON.parse(wxOut.text);
+                var cur = d.current;
+                if (!cur)
+                    return;
+                var days = [];
+                var dd = d.daily;
+                if (dd && dd.time && dd.weather_code && dd.temperature_2m_max) {
+                    var dn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                    var m = Math.min(dd.time.length, dd.weather_code.length, dd.temperature_2m_max.length);
+                    for (var j = 0; j < m; j++) {
+                        days.push({
+                            // "T00:00" reads the date as local midnight; a bare "YYYY-MM-DD" is UTC and lands a day early west of it
+                            date: dd.time[j],
+                            day: dn[new Date(dd.time[j] + "T00:00").getDay()],
+                            code: dd.weather_code[j],
+                            temp: Math.round(dd.temperature_2m_max[j])
+                        });
+                    }
+                }
+                root.city = root.locationCity;
+                root.tempNow = Math.round(cur.temperature_2m);
+                root.codeNow = cur.weather_code;
+                root.isDay = cur.is_day === 1;
+                root.daily = days;
+                root.ready = true;
+                root.writeWeather();
+            } catch (e) {}
         }
     }
 
