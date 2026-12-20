@@ -1,3 +1,0 @@
-#!/bin/sh
-export QT_QUICK_CONTROLS_STYLE=org.kde.desktop
-exec kdenlive -stylesheet "${XDG_CONFIG_HOME:-$HOME/.config}/qt6ct/qss/kdenlive-inputs.qss" "$@"
