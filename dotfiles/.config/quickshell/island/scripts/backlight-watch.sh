@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-dev=$(ls /sys/class/backlight 2>/dev/null | head -n1)
+dev=$(brightnessctl -c backlight -m info 2>/dev/null | cut -d, -f1)
 [ -n "$dev" ] || exit 0
 dir="/sys/class/backlight/$dev"
 max=$(cat "$dir/max_brightness")

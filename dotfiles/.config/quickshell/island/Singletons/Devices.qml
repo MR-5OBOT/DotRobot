@@ -46,7 +46,7 @@ Singleton {
      */
     function setBacklight(pct) {
         root.backlightPct = Math.round(Math.max(1, Math.min(100, pct)));
-        Quickshell.execDetached(["brightnessctl", "set", root.backlightPct + "%"]);
+        Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", root.backlightPct + "%"]);
     }
 
     /**
@@ -59,11 +59,12 @@ Singleton {
 
     Process {
         id: blDetect
-        command: ["sh", "-c", "dev=$(ls /sys/class/backlight 2>/dev/null | head -n1); [ -n \"$dev\" ] || exit 0; max=$(cat /sys/class/backlight/$dev/max_brightness); cur=$(cat /sys/class/backlight/$dev/brightness); echo \"$(( cur * 100 / max ))\""]
+        command: ["brightnessctl", "-c", "backlight", "-m", "info"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
-                var v = parseInt(this.text.trim(), 10);
+                var fields = this.text.trim().split(",");
+                var v = fields.length === 5 ? parseInt(fields[3], 10) : NaN;
                 if (!isNaN(v)) {
                     root.backlightPct = Math.max(1, Math.min(100, v));
                     root.backlightPresent = true;
