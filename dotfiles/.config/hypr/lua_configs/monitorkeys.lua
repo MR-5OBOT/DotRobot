@@ -2,7 +2,13 @@
 -- laptop screen off/on. Each flashes a small Hyprland notice; island toasts would pile
 -- up in the notification history.
 
-local LAPTOP = "eDP-1"
+local function laptopScreen()
+	for _, m in ipairs(hl.get_monitors({ all = true })) do
+		if m.name:match("^eDP") then
+			return m.name
+		end
+	end
+end
 
 local notice
 local function toast(text)
@@ -36,11 +42,15 @@ end
 
 -- Lets you keep the lid open (a closed lid weakens the Wi-Fi).
 function M.toggleLaptop()
-	local on = hl.get_monitor(LAPTOP) ~= nil -- nil while off
+	local laptop = laptopScreen()
+	if not laptop then
+		return toast("No laptop screen")
+	end
+	local on = hl.get_monitor(laptop) ~= nil -- nil while off
 	if on and #hl.get_monitors() < 2 then
 		return toast("No other screen") -- never turn off the only screen
 	end
-	hl.monitor({ output = LAPTOP, disabled = on })
+	hl.monitor({ output = laptop, disabled = on })
 	toast(on and "Laptop screen off" or "Laptop screen on")
 end
 
@@ -52,7 +62,10 @@ hl.on("monitor.removed", function()
 				return
 			end
 		end
-		hl.monitor({ output = LAPTOP, disabled = false })
+		local laptop = laptopScreen()
+		if laptop then
+			hl.monitor({ output = laptop, disabled = false })
+		end
 	end, { timeout = 500, type = "oneshot" })
 end)
 
