@@ -328,7 +328,8 @@ ShellRoot {
         var d = new Date();
         function p(n) { return (n < 10 ? "0" : "") + n; }
         return "shot-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
-            + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".png";
+            + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds())
+            + "-" + ("00" + d.getMilliseconds()).slice(-3) + ".png";
     }
     readonly property string defaultPath: shotsDir + "/" + timestampName()
 
