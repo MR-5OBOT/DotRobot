@@ -71,9 +71,8 @@ zle -N _vi_cursor
 add-zle-hook-widget keymap-select _vi_cursor
 add-zle-hook-widget line-init _vi_cursor
 
-# Normal mode y / d (and Y / D) also copy to the clipboard: cut or copy part of the command
-# you're typing (tmux copy mode's x did this before kitty). x and c stay zsh-only, so a
-# one-character fix doesn't overwrite the clipboard.
+# Normal mode y / d (and Y / D) copy or cut command text to the clipboard.
+# x and c stay zsh-only, so a one-character fix can leave the clipboard alone.
 _clip_cut() { zle .$WIDGET && print -rn -- "$CUTBUFFER" | wl-copy 2>/dev/null; }
 for w in vi-yank vi-yank-whole-line vi-delete vi-kill-eol; do zle -N $w _clip_cut; done
 unset w
