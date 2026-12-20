@@ -106,12 +106,22 @@ install_codex_plugins() {
 }
 
 main() {
-  set_statusline
-  link_ponytail_config
-  link_instructions
-  link_skills
-  install_plugins
-  install_codex_plugins
+  case "${1:-}" in
+    ""|--config-only|--plugins-only) ;;
+    *) die "Usage: $0 [--config-only | --plugins-only]" ;;
+  esac
+  [[ $# -le 1 ]] || die "Usage: $0 [--config-only | --plugins-only]"
+
+  if [[ "${1:-}" != --plugins-only ]]; then
+    set_statusline
+    link_ponytail_config
+    link_instructions
+    link_skills
+  fi
+  if [[ "${1:-}" != --config-only ]]; then
+    install_plugins
+    install_codex_plugins
+  fi
 }
 
 main "$@"
