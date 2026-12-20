@@ -23,18 +23,23 @@ find_launchers() {
     sort -t: -k2,2 -u
 }
 
-# symlink_path deletes whatever is at the target, so keep a hand-written flags
-# file the user already has instead of silently losing it.
+# Keep the original flags backup and at most one newer replacement.
 keep_existing() {
   local target="$1"
   local source="$2"
+  local backup="${target}.bak"
 
   if [[ -L "${target}" && "$(readlink "${target}")" == "${source}" ]]; then
     return 0
   fi
   if [[ -e "${target}" || -L "${target}" ]]; then
-    mv "${target}" "${target}.bak"
-    warn "Moved your existing ${target} to ${target}.bak"
+    if [[ -e "${backup}" || -L "${backup}" ]]; then
+      backup="${backup}.latest"
+      mv -T -- "${target}" "${backup}"
+    else
+      mv -T --update=none-fail -- "${target}" "${backup}"
+    fi
+    warn "Moved your existing ${target} to ${backup}"
   fi
 }
 
