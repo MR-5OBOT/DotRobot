@@ -27,15 +27,16 @@ wifi.powersave=2
 EOF
 )"
 
+  pacman_install iwd
   if [[ -f "${CONF_FILE}" ]] && [[ "$(cat "${CONF_FILE}")" == "${want}" ]]; then
     log "${CONF_FILE} already up to date"
-    return 0
+  else
+    mkdir -p "$(dirname "${CONF_FILE}")"
+    printf '%s\n' "${want}" > "${CONF_FILE}"
+    log "Wrote ${CONF_FILE}"
   fi
 
-  pacman_install iwd
-  mkdir -p "$(dirname "${CONF_FILE}")"
-  printf '%s\n' "${want}" > "${CONF_FILE}"
-  log "Wrote ${CONF_FILE}"
+  # A previous run may have failed after writing the config.
   # A running wpa_supplicant keeps fighting iwd over the Wi-Fi card until a reboot.
   systemctl mask --now wpa_supplicant
   systemctl enable --now iwd
