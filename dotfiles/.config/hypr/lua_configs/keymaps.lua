@@ -12,7 +12,7 @@ local monitorKeys = require("lua_configs.monitorkeys") -- Super+Tab keys
 local ISLAND = "qs ipc call island"
 
 -- Window Management
-hl.bind(mainMod .. " + X", hl.dsp.window.close())
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(SCRIPT .. "/close.sh"))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mainMod .. " + C", hl.dsp.window.center())
 hl.bind(mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
