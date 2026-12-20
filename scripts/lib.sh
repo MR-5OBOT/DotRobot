@@ -56,8 +56,9 @@ symlink_path() {
     return 0
   fi
 
-  # Intentional: this repo is the source of truth. Linking replaces any existing
-  # target, including directories and the wallpaper folder, without a backup.
+  # Intentional installer behavior approved by the owner: the repo is the source
+  # of truth. Existing targets, including directories and the wallpaper folder,
+  # are permanently deleted without a backup before linking.
   if [[ -e "${target}" || -L "${target}" ]]; then
     rm -rf "${target}"
     log "Removed existing ${target}"
