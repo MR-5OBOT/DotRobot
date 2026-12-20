@@ -15,11 +15,9 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string wpDir: Config.wallpaperDir
     readonly property string setScript: Quickshell.shellPath("island/scripts/wallpaper.sh")
 
     property var queuedApplies: []
-    property string activePath: ""
 
     function apply(path, output) {
         var out = output === undefined ? "" : output;
@@ -31,7 +29,6 @@ Singleton {
     }
 
     function run(path, out) {
-        root.activePath = path;
         applyProc.command = out.length > 0
             ? ["bash", root.setScript, "set", path, out]
             : ["bash", root.setScript, "set", path];
