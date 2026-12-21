@@ -26,6 +26,7 @@ Shared by Claude Code and Codex.
 
 - One fix at a time. Several parts of the same fix count as one.
 - If I say "do it all" on several findings, say it's too much at once. List them by importance, do the first, show the check, then wait for my OK.
+- After merging a branch you made, always ask if that merged branch should be dropped; when I say yes, delete it locally and on the remote.
 
 ## Tokens
 
