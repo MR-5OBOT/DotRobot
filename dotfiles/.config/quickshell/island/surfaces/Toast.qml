@@ -20,28 +20,43 @@ Item {
     property bool live: true
     required property var notif
 
-    readonly property bool critical: notif.urgency === NotificationUrgency.Critical
-    readonly property var acts: notif.actions.filter(function(a) { return a.text.length > 0; })
+    readonly property bool critical: Notifs.isCritical(notif)
+    readonly property var acts: notif ? notif.actions.filter(function(a) { return a.text.length > 0; }) : []
 
     implicitHeight: Math.max(iconTile.height, col.implicitHeight)
 
     /**
-     * Deadline is snapshotted per notification: binding the interval to
-     * Notifs.expireAt restarts the timer (and drifts the lifetime) every time
-     * an unrelated notification replaces the map. The pill reuses this item
-     * for the newest popup, so a new notif re-arms it; expiry then drops every
-     * popup past its deadline, so an older one can't flash back underneath.
+     * Arms the expiry timer from Notifs.expireAt without binding directly to
+     * that map (so unrelated notifications never drift this toast's lifetime).
+     * Re-syncs on toast swap, visibility/criticality changes, or early timer
+     * wakeup so a one-shot timer can never leave a toast stuck on screen.
      */
-    property double deadline: 0
-    function arm() { deadline = notif ? (Notifs.expireAt[notif.id] || (Date.now() + 3000)) : 0; }
-    Component.onCompleted: arm()
-    onNotifChanged: arm()
-
     Timer {
-        interval: Math.max(300, root.deadline - Date.now())
-        running: root.deadline > 0 && root.live && root.notif.urgency !== NotificationUrgency.Critical
-        onTriggered: Notifs.expirePopups()
+        id: expiryTimer
+        onTriggered: {
+            // Capture before expirePopups(): clearing the last popup tears down
+            // this Toast synchronously via toastLoader, so only re-arm if still queued.
+            var n = root.notif;
+            Notifs.expirePopups();
+            if (n && Notifs.popups.indexOf(n) >= 0)
+                root.syncTimer();
+        }
     }
+
+    function syncTimer() {
+        if (!root.notif || !root.live || root.critical || Notifs.popups.indexOf(root.notif) < 0) {
+            expiryTimer.stop();
+            return;
+        }
+        var exp = Notifs.expireAt[root.notif.id] || (Date.now() + 3000);
+        expiryTimer.interval = Math.max(300, exp - Date.now());
+        expiryTimer.restart();
+    }
+
+    Component.onCompleted: syncTimer()
+    onNotifChanged: syncTimer()
+    onLiveChanged: syncTimer()
+    onCriticalChanged: syncTimer()
 
     MouseArea {
         anchors.fill: parent

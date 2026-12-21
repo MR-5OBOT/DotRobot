@@ -45,10 +45,24 @@ Singleton {
     readonly property var tracked: server.trackedNotifications.values
     readonly property int count: tracked.length + history.length
 
+    /**
+     * Only genuine system-critical alerts stay sticky until clicked, bypass Do
+     * Not Disturb, and win over OSDs. Chromium/Electron browsers promote web
+     * notifications with `requireInteraction: true` (YouTube, WhatsApp Web, etc.)
+     * to FDO Critical on non-Plasma servers, so raw urgency === Critical cannot
+     * be trusted for arbitrary apps.
+     */
+    function isCritical(n) {
+        if (!n || n.urgency !== NotificationUrgency.Critical)
+            return false;
+        var app = n.appName || n.app || "";
+        return app === "Calendar" || app === "Battery" || n.appIcon === "battery-caution";
+    }
+
     /** The toast actually shown is the newest popup; critical flags whether it must never be covered. */
     readonly property bool toastCritical: {
         var p = popups;
-        return p.length > 0 && p[p.length - 1].urgency === NotificationUrgency.Critical;
+        return p.length > 0 && root.isCritical(p[p.length - 1]);
     }
 
     readonly property int unread: {
@@ -87,8 +101,8 @@ Singleton {
             var criticals = [];
             var entries = [];
             for (var k = 0; k < items.length; k++)
-                coalesce(items[k].n.urgency === NotificationUrgency.Critical ? criticals : entries, items[k]);
-            var preview = items.find(function(it) { return it.n.urgency !== NotificationUrgency.Critical; });
+                coalesce(root.isCritical(items[k].n) ? criticals : entries, items[k]);
+            var preview = items.find(function(it) { return !root.isCritical(it.n); });
             return {
                 app: app,
                 count: items.length,
@@ -250,7 +264,7 @@ Singleton {
 
     /** Queue n as the newest toast; Do Not Disturb holds back all but criticals. */
     function showPopup(n) {
-        if (Flags.dnd && n.urgency !== NotificationUrgency.Critical)
+        if (Flags.dnd && !root.isCritical(n))
             return;
         var e = Object.assign({}, root.expireAt);
         e[n.id] = Date.now() + 3000;
@@ -263,7 +277,7 @@ Singleton {
     function expirePopups() {
         var now = Date.now() + 50;
         var gone = root.popups.filter(function(p) {
-            return p.urgency !== NotificationUrgency.Critical && (root.expireAt[p.id] || 0) <= now;
+            return !root.isCritical(p) && (root.expireAt[p.id] || 0) <= now;
         });
         for (var i = 0; i < gone.length; i++)
             root.removePopup(gone[i]);
@@ -313,6 +327,15 @@ Singleton {
         n.summaryChanged.connect(replaced);
         n.bodyChanged.connect(replaced);
         n.hintsChanged.connect(replaced);
+        n.urgencyChanged.connect(function() {
+            // Replacing a sticky critical in-place with a normal update (e.g. battery
+            // plugged in) needs a fresh deadline so it stays visible for a full 3s.
+            if (root.popups.indexOf(n) >= 0 && !root.isCritical(n)) {
+                var e = Object.assign({}, root.expireAt);
+                e[n.id] = Date.now() + 3000;
+                root.expireAt = e;
+            }
+        });
         n.closed.connect(function(reason) {
             if (!root.userDismissed[n.id])
                 root.history = [{

@@ -45,7 +45,7 @@ read_battery() {
 notif_id=0
 notify() {
   local urgency=$1 summary=$2 body=$3 keep=$4 args id
-  args=(-p -u "${urgency}" -i battery-caution)
+  args=(-a Battery -p -u "${urgency}" -i battery-caution)
   (( notif_id > 0 )) && args+=(-r "${notif_id}")
   echo "${summary}: ${pct}% — ${body}" # journalctl --user -u battery-notify
   # fails if no notification server yet (login, qs restart): caller retries

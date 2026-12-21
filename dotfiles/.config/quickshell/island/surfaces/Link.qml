@@ -78,7 +78,7 @@ Item {
         required property string appName
         required property int appCount
         readonly property var n: entry.n
-        readonly property bool critical: n.urgency === 2
+        readonly property bool critical: Notifs.isCritical(n)
         readonly property bool unread: entry.live && !Notifs.seenIds[n.id]
         padding: 10 * root.s
         implicitHeight: details.implicitHeight + topPadding + bottomPadding
