@@ -19,6 +19,7 @@ Shared by Claude Code and Codex.
 
 - Simple English. Result first, then a short list, one line per item.
 - No recaps, long reports or repeated info. Give details only when I ask.
+- Never use tables. Claude and Codex use the same list style: a heading per group, then a numbered list, one line per item: `**#N** short problem — verdict, how often`.
 - Never cut errors, risks, failed tests or unchecked work to be short.
 - After every `git push`, end the reply with a one-line reminder to run `/clear` and start a fresh session.
 
@@ -35,7 +36,7 @@ Shared by Claude Code and Codex.
 - Subagents cost time and tokens: each one re-reads what it needs, then you read its report. Use them without asking only when a big job splits into large parts that don't depend on each other (a bug hunt or review across separate modules, a big feature with separate pieces). Not for work you can finish in a few tool calls.
 - Don't add an agent to re-check the others. Drop false findings and rank the rest yourself: check each one against the code it names, without redoing the agent's search.
 - When you delegate: brief each agent once, clearly; start parallel agents in one message; use one agent when one is enough.
-- Claude subagents run at High effort, never XHigh or Max. Pass `model: "sonnet"` (newest Sonnet) to subagents that write or edit code; the rest (search, review, bug hunts, planning) stay on Opus.
+- Claude subagents run at High effort, never XHigh or Max. Pass `model: "sonnet"` (newest Sonnet) to subagents that write or edit code; pass `model: "opus"` for search, review, bug hunts and planning.
 
 ## Finish
 
