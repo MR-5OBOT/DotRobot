@@ -9,8 +9,13 @@ Shared by Claude Code and Codex.
 
 ## Model and effort
 
-- Before starting each new task, check the current model and effort if available. Prefer the lowest setting likely to get the job done correctly.
-- Claude always uses Opus (subagents: see Tokens). Simple questions, commands and small edits use Medium, normal coding uses Medium or High depending on complexity, complex code edits and execute-plan use XHigh, and full project reviews, smart-plan and complex bugs use XHigh or Max.
+- Before starting each new task, check the current model and effort if available. Pick the setting from the lists below.
+- Claude always uses Opus (subagents: see Tokens). Set effort with `/effort <level>`; High is the default.
+  - Low: quick checks, brainstorms, renames, first sketches I will check myself.
+  - Medium: simple questions, commands and small edits.
+  - High: the default, including normal coding.
+  - XHigh: big stuff (full project reviews, smart-plan, execute-plan, complex code and bugs).
+  - Max: only when we are struggling and XHigh was not enough.
 - Codex uses GPT-6.1-Terra Medium for simple questions and commands, GPT-6.2-Sol Medium for small edits, GPT-6.2-Sol High for normal coding, GPT-6.2-Sol XHigh for complex code edits and execute-plan, and GPT-6.3-Astra XHigh or Max for full project reviews, smart-plan and complex bugs involving sync, security or data loss.
 - Use XHigh for full reviews by default. Reserve Max for especially difficult reviews or bugs, and Ultra and Persistent for exceptional work that needs them.
 - If the current model or effort is clearly too expensive or too weak for the task, show a large Markdown heading `# ⚠️ SWITCH TO <model> · <effort>` before working, with one short reason. Show it once per task. Skip the reminder when the current settings are suitable or cannot be determined reliably.
