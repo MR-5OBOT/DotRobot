@@ -10,7 +10,7 @@ Shared by Claude Code and Codex.
 ## Model and effort
 
 - Before starting each new task, check the current model and effort if available. Prefer the lowest setting likely to get the job done correctly.
-- Claude always uses Opus. Simple questions, commands and small edits use Medium, normal coding uses Medium or High depending on complexity, complex code edits and execute-plan use XHigh, and full project reviews, smart-plan and complex bugs use XHigh or Max.
+- Claude always uses Opus (subagents: see Tokens). Simple questions, commands and small edits use Medium, normal coding uses Medium or High depending on complexity, complex code edits and execute-plan use XHigh, and full project reviews, smart-plan and complex bugs use XHigh or Max.
 - Codex uses GPT-6.1-Terra Medium for simple questions and commands, GPT-6.2-Sol Medium for small edits, GPT-6.2-Sol High for normal coding, GPT-6.2-Sol XHigh for complex code edits and execute-plan, and GPT-6.3-Astra XHigh or Max for full project reviews, smart-plan and complex bugs involving sync, security or data loss.
 - Use XHigh for full reviews by default. Reserve Max for especially difficult reviews or bugs, and Ultra and Persistent for exceptional work that needs them.
 - If the current model or effort is clearly too expensive or too weak for the task, show a large Markdown heading `# ⚠️ SWITCH TO <model> · <effort>` before working, with one short reason. Show it once per task. Skip the reminder when the current settings are suitable or cannot be determined reliably.
@@ -35,6 +35,7 @@ Shared by Claude Code and Codex.
 - Subagents cost time and tokens: each one re-reads what it needs, then you read its report. Use them without asking only when a big job splits into large parts that don't depend on each other (a bug hunt or review across separate modules, a big feature with separate pieces). Not for work you can finish in a few tool calls.
 - Don't add an agent to re-check the others. Drop false findings and rank the rest yourself: check each one against the code it names, without redoing the agent's search.
 - When you delegate: brief each agent once, clearly; start parallel agents in one message; use one agent when one is enough.
+- Claude subagents run at High effort, never XHigh or Max. Pass `model: "sonnet"` (newest Sonnet) to subagents that write or edit code; the rest (search, review, bug hunts, planning) stay on Opus.
 
 ## Finish
 
