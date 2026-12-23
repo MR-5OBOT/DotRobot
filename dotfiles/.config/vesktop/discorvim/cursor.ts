@@ -199,7 +199,7 @@ export function last() {
     set(items().at(-1), "bottom");
 }
 
-/** Ctrl-d/u/f/b: scroll by a fraction of the screen and carry the cursor along to the same spot on screen. */
+/** d/u: scroll by a fraction of the screen and carry the cursor along to the same spot on screen. */
 export function page(fraction: number) {
     const v = viewport();
     if (!v) return;

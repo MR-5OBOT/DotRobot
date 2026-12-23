@@ -17,7 +17,7 @@ Run `scripts/setup-discorvim.sh` from the dotfiles repo: it builds Vencord from 
 
 - **NORMAL**: DiscorVim has the keyboard. The message cursor is always on screen.
 - **INSERT**: typing in a text box (`i`, `r` get you there). `Esc` always goes back to NORMAL, keeping your draft.
-- **VISUAL**: `v` selects messages; move to extend, then `y` copies them or `d` deletes them (asks once).
+- **VISUAL**: `v` selects messages; move to extend, then `y` copies them or `Ctrl-d` deletes them (asks once).
 - In NORMAL, each `Esc` backs out of one thing: keys typed so far, visual mode, a list pane, a pending reply, then marks the channel read.
 - `Alt-z`, in NORMAL or INSERT, starts the message over: it clears the text, the reply and any attachments.
 
@@ -49,17 +49,17 @@ window. GIFs in the message under the cursor play as if hovered. On the Friends 
 |---|---|
 | `j` / `k` | down / up (messages, or the focused list) |
 | `gg` / `G` | top / bottom |
-| `Ctrl-d` `Ctrl-u` | half page down / up |
+| `d` `u` | half page down / up |
 | `gd` | go to the message this one replies to |
 
 | On the message under the cursor | |
 |---|---|
 | `r` / `R` | reply / reply without ping |
 | `e` | edit (yours) |
-| `dd` | delete (asks first) |
+| `Ctrl-d` | delete (asks first) |
 | `yy` `yl` `yi` | copy text, link, ID |
 | `+` | react |
-| `p` `f` `t` `u` | pin, forward, open/start thread, mark unread |
+| `p` `f` `t` `Ctrl-u` | pin, forward, open/start thread, mark unread |
 | `gu` | open the author's profile (in a list: the member, friend or DM's profile) |
 | `Enter` | play its video or voice message (again to pause), open its PDF in your PDF app, or else open its first link |
 

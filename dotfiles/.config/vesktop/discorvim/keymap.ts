@@ -31,7 +31,6 @@ export interface Binding {
 export const prefixNames: Record<string, string> = {
     g: "goto",
     y: "yank",
-    d: "delete",
     "<Space>": "leader",
     "<Space>u": "ui",
     "<Space>s": "search",
@@ -94,7 +93,7 @@ function readable(content: string) {
         .replace(/<#(\d+)>/g, (_, id) => "#" + (ChannelStore.getChannel(id)?.name ?? id));
 }
 
-// visual mode: y and d on the selection
+// visual mode: y and Ctrl-d on the selection
 export function yankSelection() {
     const msgs = cursor.selected();
     cursor.endVisual();
@@ -182,8 +181,8 @@ export const bindings: Binding[] = [
     { keys: "k", group: "Moving", desc: "Up", run: () => panes.move(-1) },
     { keys: "gg", group: "Moving", desc: "Top", run: () => panes.edge(false) },
     { keys: "G", group: "Moving", desc: "Bottom", run: () => panes.edge(true) },
-    { keys: "<C-d>", group: "Moving", desc: "Half page down", run: () => panes.page(0.5) },
-    { keys: "<C-u>", group: "Moving", desc: "Half page up", run: () => panes.page(-0.5) },
+    { keys: "d", group: "Moving", desc: "Half page down", run: () => panes.page(0.5) },
+    { keys: "u", group: "Moving", desc: "Half page up", run: () => panes.page(-0.5) },
     {
         keys: "gd", group: "Moving", desc: "Replied-to message", in: "messages", run: onMessage(m => {
             const ref = m.messageReference;
@@ -201,7 +200,7 @@ export const bindings: Binding[] = [
             else toast("you can only edit your own messages");
         })
     },
-    { keys: "dd", group: "Message", desc: "Delete (asks)", in: "messages", run: onMessage(m => messageShortcut("delete", m)) },
+    { keys: "<C-d>", group: "Message", desc: "Delete (asks)", in: "messages", run: onMessage(m => messageShortcut("delete", m)) },
     { keys: "+", group: "Message", desc: "React", in: "messages", run: onMessage(openReactionPicker) },
     { keys: "p", group: "Message", desc: "Pin / unpin (asks)", in: "messages", run: onMessage(m => messageShortcut("pin", m)) },
     { keys: "f", group: "Message", desc: "Forward", in: "messages", run: onMessage(m => messageShortcut("forward", m)) },
@@ -210,7 +209,7 @@ export const bindings: Binding[] = [
             messageShortcut(m.hasFlag(HAS_THREAD) ? "openThread" : "createThread", m);
         })
     },
-    { keys: "u", group: "Message", desc: "Mark unread", in: "messages", run: onMessage(m => void markUnread(m)) },
+    { keys: "<C-u>", group: "Message", desc: "Mark unread", in: "messages", run: onMessage(m => void markUnread(m)) },
     {
         keys: "gu", group: "Message", desc: "Profile", run: () => {
             if (!panes.inList()) return onMessage(m => {
@@ -224,7 +223,7 @@ export const bindings: Binding[] = [
     { keys: "yy", group: "Copy", desc: "Copy text", in: "messages", run: onMessage(m => copyWithToast(readable(m.content), "Copied message text")) },
     { keys: "yl", group: "Copy", desc: "Copy link", in: "messages", run: onMessage(m => copyWithToast(link(m), "Copied message link")) },
     { keys: "yi", group: "Copy", desc: "Copy ID", in: "messages", run: onMessage(m => copyWithToast(m.id, "Copied message ID")) },
-    { keys: "v", group: "Message", desc: "Select (then y / d)", in: "messages", run: cursor.startVisual },
+    { keys: "v", group: "Message", desc: "Select (then y / Ctrl-d)", in: "messages", run: cursor.startVisual },
 
     // going places
     { keys: "J", group: "Going places", desc: "Next channel / server", run: () => nextOpen("NEXT") },

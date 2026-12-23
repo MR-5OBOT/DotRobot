@@ -232,10 +232,11 @@ function handleKey(e: KeyboardEvent) {
     const qs = quickSwitcher();
     if (qs) return onSwitcherKey(e, qs);
 
-    // only scrolling repeats while held: d/u in a popup, but Ctrl-d/u in the chat, where d and u act on messages
-    const held = () => helpOpen() || somethingOpen() ? /^[jkdu]$/ : /^[jk]$|^<C-[du]>$/;
-    if (e.isComposing || e.repeat && !held().test(keyName(e) ?? "")) {
-        if (helpOpen() || pending) consume(e);
+    // only scrolling repeats while held. Any other key bound here is swallowed, or Discord would act on the repeats
+    // (its own Ctrl-U is the member list)
+    const name = keyName(e) ?? "";
+    if (e.isComposing || e.repeat && !/^[jkdu]$/.test(name)) {
+        if (helpOpen() || pending || byKeys.has(name) && !isEditable(document.activeElement) && !somethingOpen()) consume(e);
         return;
     }
 
@@ -293,7 +294,7 @@ function handleKey(e: KeyboardEvent) {
 
     if (cursor.visual() && !pending) {
         if (key === "y") return consume(e), yankSelection();
-        if (key === "d") return consume(e), deleteSelection();
+        if (key === "<C-d>") return consume(e), deleteSelection();
         if (key === "v") return consume(e), cursor.endVisual();
     }
 
@@ -327,7 +328,7 @@ function handleKey(e: KeyboardEvent) {
     if (binding) {
         consume(e);
         if (binding.in === "messages" && panes.current() !== "messages") return;
-        // visual mode only moves; acting on the selection is y and d
+        // visual mode only moves; acting on the selection is y and Ctrl-d
         if (cursor.visual() && binding.group !== "Moving") return;
         // bindings meant to start typing (i, a, r) keep the focus they give the message box
         keepNormalUntil = binding.insert ? 0 : Date.now() + 1500;
@@ -396,7 +397,7 @@ function onWindowResize() {
 
 export default definePlugin({
     name: "DiscorVim",
-    description: "Vim-style keyboard navigation: lazygit-style panes (1-4), a message cursor (j/k, gg/G, Ctrl-d/u), message actions (r, e, dd, yy, +), hideable channel/server/member lists, a Space leader and which-key hints. Press ? for every binding.",
+    description: "Vim-style keyboard navigation: lazygit-style panes (1-4), a message cursor (j/k, gg/G, d/u), message actions (r, e, Ctrl-d, yy, +), hideable channel/server/member lists, a Space leader and which-key hints. Press ? for every binding.",
     authors: [{ name: "RyanAHayden", id: 265609899709300736n }],
     settings,
     // marks this plugin's settings window, so style.css can hide its Authors block and no other plugin's
