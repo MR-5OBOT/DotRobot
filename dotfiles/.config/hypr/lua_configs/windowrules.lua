@@ -68,7 +68,7 @@ hl.window_rule({
 
 local float_classes = {
 	"Tk",
-	"file-roller",
+	"org[.]gnome[.]FileRoller",
 }
 for _, cls in ipairs(float_classes) do
 	hl.window_rule({ match = { class = "^(" .. cls .. ")$" }, float = true })
@@ -118,7 +118,7 @@ local calm_classes = {
 	"org[.]blender[.]blender",
 	"blender",
 	"gimp.*",
-	"org[.]obsproject[.]Studio",
+	"com[.]obsproject[.]Studio",
 	"obs",
 	"mpv",
 	"vlc",
