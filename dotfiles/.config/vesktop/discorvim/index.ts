@@ -56,7 +56,8 @@ function quickSwitcher() {
     return list?.getAttribute("role") === "listbox" ? input : null;
 }
 
-/** a key to the switcher's input, which takes it whether or not it has focus */
+/** sends a key to an element, focused or not. Discord's lists read keyCode, which a constructed event can't be given
+ * any other way */
 function sendKey(target: HTMLElement, key: string, keyCode: number) {
     const ev = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true });
     for (const prop of ["keyCode", "which"]) Object.defineProperty(ev, prop, { get: () => keyCode });
@@ -236,7 +237,7 @@ function handleKey(e: KeyboardEvent) {
     // (its own Ctrl-U is the member list)
     const name = keyName(e) ?? "";
     if (e.isComposing || e.repeat && !/^[jkdu]$/.test(name)) {
-        if (helpOpen() || pending || byKeys.has(name) && !isEditable(document.activeElement) && !somethingOpen()) consume(e);
+        if (helpOpen() || pending || name === "<C-k>" || byKeys.has(name) && !isEditable(document.activeElement) && !somethingOpen()) consume(e);
         return;
     }
 
@@ -268,6 +269,8 @@ function handleKey(e: KeyboardEvent) {
     }
 
     const target = document.activeElement;
+    // Discord's own Ctrl-K (the quick switcher) is off: Space Space opens it. In suggestions Ctrl-k still goes up
+    if (name === "<C-k>" && !(isEditable(target) && suggestionsOpen(target))) return consume(e);
     if (isEditable(target)) return onInsertKey(e, target);
     const menu = document.querySelector<HTMLElement>('[role="menu"]');
     if (menu) return reset(), onMenuKey(e, menu);
@@ -371,11 +374,7 @@ function onInsertKey(e: KeyboardEvent, target: HTMLElement) {
     // only with suggestions showing: otherwise these keys stay Discord's
     if (!suggestionsOpen(target)) return;
     consume(e);
-    const key = down ? "ArrowDown" : "ArrowUp";
-    const arrow = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true });
-    // Discord's lists read keyCode, which a constructed event can't be given any other way
-    for (const prop of ["keyCode", "which"]) Object.defineProperty(arrow, prop, { get: () => down ? 40 : 38 });
-    target.dispatchEvent(arrow);
+    sendKey(target, down ? "ArrowDown" : "ArrowUp", down ? 40 : 38);
 }
 
 // with nothing open; in a popup, Tab between its buttons (with Discord's focus outline) is how you get around it

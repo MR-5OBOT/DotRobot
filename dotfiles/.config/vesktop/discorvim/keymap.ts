@@ -37,6 +37,10 @@ export const prefixNames: Record<string, string> = {
     "<Space>v": "voice",
 };
 
+/** keys as shown on screen: "<C-d>" -> "Ctrl-d" */
+export const pretty = (k: string) => k.replaceAll("<Space>", "␣ ").replace(/<C-(.)>/g, "Ctrl-$1").replaceAll("<CR>", "Enter")
+    .replaceAll("<S-Tab>", "Shift-Tab").replaceAll("<Tab>", "Tab");
+
 const HAS_THREAD = 1 << 5;
 
 /** runs fn on the message under the cursor; with no cursor showing, on the newest message on screen (delete and
@@ -136,11 +140,10 @@ export function deleteSelection() {
 export function searchKeys(prefix: string) {
     const items = bindings.filter(b => b.keys.startsWith(prefix) && b.keys !== prefix).map(b => ({
         label: b.desc,
-        hint: b.keys.replaceAll("<Space>", "␣ ").replace(/<C-(.)>/g, "Ctrl-$1").replaceAll("<CR>", "Enter")
-            .replaceAll("<S-Tab>", "Shift-Tab").replaceAll("<Tab>", "Tab"),
+        hint: pretty(b.keys),
         select: () => b.run(),
     }));
-    picker.openList(prefix ? `Keys: ${prefix.replaceAll("<Space>", "␣ ").trim()}` : "Keys", items, () => { });
+    picker.openList(prefix ? `Keys: ${pretty(prefix).trim()}` : "Keys", items, () => { });
 }
 
 // / searches what's focused: channels, servers, or messages in the current channel

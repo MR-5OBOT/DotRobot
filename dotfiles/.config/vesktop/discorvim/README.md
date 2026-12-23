@@ -67,7 +67,7 @@ window. GIFs in the message under the cursor play as if hovered. On the Friends 
 |---|---|
 | `J` / `K` | next / previous channel (in the servers pane: server) |
 | `gi` | first unread message |
-| `Space Space` | quick switcher (`Ctrl-j`/`k` to move, `Enter` opens, `Esc` closes) |
+| `Space Space` | quick switcher (`Ctrl-j`/`k` to move, `Enter` opens, `Esc` closes). Discord's own `Ctrl-k` for it is off |
 | `/` / `Space s g` | search this channel / everywhere |
 
 | Voice | |
