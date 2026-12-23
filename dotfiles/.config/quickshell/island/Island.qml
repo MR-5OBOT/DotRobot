@@ -237,8 +237,8 @@ Scope {
              * (mode bit 2; a maximized window, bit 1, also sets the workspace's
              * hasfullscreen but keeps the island). The pill then retracts off the top edge and the whole
              * layer becomes click-through so fullscreen content owns the screen,
-             * except while a toast is up: it slides in over the app and must take
-             * its clicks, or a critical toast could never be dismissed.
+             * except while a panel is open or a toast is up: they slide in over the
+             * app and must take input, or they could never be used or dismissed.
              */
             readonly property bool monFullscreen: {
                 const monitor = Monitors.list.find(m => m.name === modelData.name);
@@ -274,7 +274,7 @@ Scope {
 
             anchors { top: true; left: true; right: true; bottom: true }
 
-            mask: (monFullscreen && !pill.transientLive) ? hiddenRegion : (modal ? fullRegion : (pill.revealSession || pill.transientLive ? revealPillRegion : (pill.expanded ? pillRegion : revealRegion)))
+            mask: (monFullscreen && !modal && !pill.transientLive) ? hiddenRegion : (modal ? fullRegion : (pill.revealSession || pill.transientLive ? revealPillRegion : (pill.expanded ? pillRegion : revealRegion)))
             Region { id: hiddenRegion }
 
             /**
@@ -511,7 +511,7 @@ Scope {
                     forcePinned: root.peekMon === overlay.modelData.name
                     osdActive: osdPopup.active && !osdPopup.workspace
 
-                    opacity: (overlay.monFullscreen && !pill.transientLive) ? 0 : (pill.osdActive ? 0 : 1)
+                    opacity: (overlay.monFullscreen && !overlay.modal && !pill.transientLive) ? 0 : (pill.osdActive ? 0 : 1)
                     Behavior on opacity {
                         NumberAnimation {
                             duration: Motion.morph
@@ -520,7 +520,7 @@ Scope {
                         }
                     }
                     transform: Translate {
-                        y: ((overlay.monFullscreen && !pill.transientLive) || pill.hidden) ? -(pill.height + overlay.topGap) : 0
+                        y: ((overlay.monFullscreen && !overlay.modal && !pill.transientLive) || pill.hidden) ? -(pill.height + overlay.topGap) : 0
                         Behavior on y {
                             NumberAnimation {
                                 duration: Motion.morph
