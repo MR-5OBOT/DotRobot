@@ -10,6 +10,7 @@ import "../components"
  * right when a day is picked.
  *
  * A clock header (time, weekday, date, quarter) sits on top; Super+T opens here.
+ * The world clock sits under the grid; dragging one of its bars moves the header too.
  * The centre is the month grid (header with month/year and prev/next nav, weekday
  * row, day cells sized to exactly the rows the month needs). Today keeps its warm
  * frame and the Ame ring; a day that holds a stored event marks its number warm
@@ -44,7 +45,7 @@ PillSurface {
     readonly property real cellH: 24 * s
     readonly property real rowGap: 2 * s
 
-    readonly property real gridW: 282 * s
+    readonly property real gridW: 340 * s
     readonly property real editorW: 196 * s
     readonly property real gutter: 16 * s
 
@@ -62,10 +63,11 @@ PillSurface {
     readonly property real gridHeight: grid.y + rows * cellH + (rows - 1) * rowGap
 
     /** The editor adds its column plus a divider gutter only when visible. */
-    implicitWidth: gridW
+    implicitWidth: gridW + gutter
         + (editorShown ? editorW + gutter : 0)
 
-    implicitHeight: editorShown ? Math.max(gridHeight, edCol.implicitHeight) : gridHeight
+    readonly property real paneHeight: worldClock.y + worldClock.implicitHeight
+    implicitHeight: editorShown ? Math.max(paneHeight, edCol.implicitHeight) : paneHeight
 
     readonly property bool todayVisible: viewMonth === today.getMonth()
         && viewYear === today.getFullYear()
@@ -165,8 +167,8 @@ PillSurface {
                 id: timeLabel
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                text: root.loc.toString(root.today, "HH:mm")
-                color: Theme.bright
+                text: root.loc.toString(worldClock.shown, "HH:mm")
+                color: worldClock.shift ? Theme.vermLit : Theme.bright
                 font.family: Theme.font
                 font.pixelSize: 43 * root.s
                 font.weight: Font.Light
@@ -181,7 +183,7 @@ PillSurface {
 
                 Text {
                     anchors.right: parent.right
-                    text: root.loc.toString(root.today, "dddd")
+                    text: root.loc.toString(worldClock.shown, "dddd")
                     color: Theme.vermLit
                     font.family: Theme.font
                     font.pixelSize: 9 * root.s
@@ -191,7 +193,7 @@ PillSurface {
                 }
                 Text {
                     anchors.right: parent.right
-                    text: root.loc.toString(root.today, "d MMMM yyyy")
+                    text: root.loc.toString(worldClock.shown, "d MMMM yyyy")
                     color: Theme.cream
                     font.family: Theme.font
                     font.pixelSize: 12 * root.s
@@ -199,8 +201,9 @@ PillSurface {
                 }
                 Text {
                     anchors.right: parent.right
-                    text: "Q" + (Math.floor(root.today.getMonth() / 3) + 1)
-                    color: Theme.dim
+                    text: worldClock.shift ? (worldClock.shift < 0 ? "−" : "+") + worldClock.span(Math.abs(worldClock.shift))
+                        : "Q" + (Math.floor(root.today.getMonth() / 3) + 1)
+                    color: worldClock.shift ? Theme.vermLit : Theme.dim
                     font.family: Theme.font
                     font.pixelSize: 9 * root.s
                 }
@@ -418,6 +421,22 @@ PillSurface {
             anchors.bottom: parent.bottom
             enabled: root.editorShown
             onClicked: root.selectedDate = ""
+        }
+
+        Rectangle {
+            y: root.gridHeight + 8 * root.s
+            width: parent.width
+            height: 1
+            color: Theme.hair
+        }
+
+        WorldClock {
+            id: worldClock
+            y: root.gridHeight + 12 * root.s
+            width: parent.width
+            s: root.s
+            now: root.today
+            active: root.active
         }
     }
 

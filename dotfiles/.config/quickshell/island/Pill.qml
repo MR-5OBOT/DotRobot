@@ -205,7 +205,7 @@ Item {
      */
     readonly property var surfaces: ({
         home:     { size: () => Qt.size(homeW, homeH), ame: () => ldHome.item },
-        calendar: { size: () => Qt.size((ldCalendar.item && ldCalendar.item.implicitWidth > 0 ? ldCalendar.item.implicitWidth : 282 * calendarS) + 36 * calendarS, itemH(ldCalendar) + 32 * calendarS), ame: () => ldCalendar.item },
+        calendar: { size: () => Qt.size((ldCalendar.item && ldCalendar.item.implicitWidth > 0 ? ldCalendar.item.implicitWidth : 356 * calendarS) + 36 * calendarS, itemH(ldCalendar) + 32 * calendarS), ame: () => ldCalendar.item },
         power:    { size: () => Qt.size(powerW, powerH), ame: () => ldPower.item },
         mixer:    { size: () => Qt.size(93 * Math.max(4, ldMixer.item ? ldMixer.item.faderCount : 0) * s, mixerH), ame: () => ldMixer.item },
         battery:  { size: () => Qt.size(batteryW, itemH(ldBattery) + 26 * s), ame: () => ldBattery.item },

@@ -10,3 +10,4 @@ OsdPopup OsdPopup.qml
 Power Power.qml
 SysmonSurface SysmonSurface.qml
 Toast Toast.qml
+WorldClock WorldClock.qml
