@@ -8,10 +8,11 @@
 # Rerun after changing the theme assets.
 set -euo pipefail
 
-if (( EUID != 0 )); then
-  printf 'Run: sudo bash %q\n' "$0" >&2
-  exit 1
+if [[ ! -f /etc/default/grub ]]; then
+  echo "No /etc/default/grub; this theme is only for GRUB, skipping"
+  exit 0
 fi
+(( EUID == 0 )) || exec sudo bash "$0" "$@"
 src=$(cd -- "$(dirname -- "$0")/../assets/grub/obsidian" && pwd)
 theme=/boot/grub/themes/obsidian
 conf=/etc/default/grub

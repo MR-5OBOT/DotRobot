@@ -13,7 +13,8 @@ main() {
   sudo install -Dm 644 "${PACKAGES_DIR}/zram-generator.conf" /etc/systemd/zram-generator.conf
   sudo install -Dm 644 "${PACKAGES_DIR}/99-zram.conf" /etc/sysctl.d/99-zram.conf
   sudo systemctl daemon-reload
-  sudo systemctl start dev-zram0.swap
+  # Fails after a kernel upgrade: the running kernel's modules are gone until a reboot.
+  sudo systemctl start dev-zram0.swap || warn "zram can't start yet; it turns on at the next boot"
   sudo sysctl -q -p /etc/sysctl.d/99-zram.conf
   sudo install -Dm 644 "${PACKAGES_DIR}/zswap-off.conf" /etc/tmpfiles.d/zswap-off.conf
   sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap-off.conf

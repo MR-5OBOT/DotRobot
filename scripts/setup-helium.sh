@@ -16,7 +16,9 @@ main() {
   [[ -f "${SHORTCUTS_FILE}" ]] || die "Missing ${SHORTCUTS_FILE}"
   # Helium rewrites Preferences when it quits, so an edit made while it runs is lost.
   if lock="$(readlink "${HELIUM_DIR}/SingletonLock" 2>/dev/null)" && kill -0 "${lock##*-}" 2>/dev/null; then
-    die "Close Helium first"
+    # Not an error, so install.sh (set -e) goes on to its next steps.
+    warn "Helium is open; close it, then run scripts/setup-helium.sh"
+    return 0
   fi
 
   if [[ -f "${prefs}" ]]; then

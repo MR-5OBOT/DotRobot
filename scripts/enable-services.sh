@@ -5,7 +5,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 # Services needed by the desktop are automatic. Hardware/features the user may
 # not use are opt-in so running the installer does not silently start them.
-DEFAULT_UNITS=(NetworkManager.service power-profiles-daemon.service paccache.timer fstrim.timer)
+DEFAULT_UNITS=(NetworkManager.service power-profiles-daemon.service paccache.timer fstrim.timer ufw.service)
 OPTIONAL_UNITS=(bluetooth.service thermald.service)
 # Session daemons as user units: uwsm starts them with the Hyprland session,
 # systemd restarts them on a crash, and `journalctl --user -u <name>` has logs.
@@ -27,6 +27,10 @@ main() {
   for unit in "${DEFAULT_UNITS[@]}"; do
     enable_unit "${unit}"
   done
+  # ufw.service does nothing until ufw itself is switched on. --force: no y/n question over ssh.
+  if command -v ufw >/dev/null 2>&1; then
+    sudo ufw --force enable || warn "Firewall is still off; reboot, then run: sudo ufw enable"
+  fi
   for unit in "${USER_UNITS[@]}"; do
     if systemctl --user list-unit-files "${unit}" --no-legend 2>/dev/null | grep -q .; then
       systemctl --user enable "${unit}"
