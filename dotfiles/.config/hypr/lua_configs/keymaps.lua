@@ -45,6 +45,7 @@ hl.bind(mainMod .. " + ALT + C", hl.dsp.exec_cmd("hyprpicker -a -n"))
 
 -- Screenshots
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(SCRIPT .. "/screenshot.sh"))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(SCRIPT .. "/record.sh stop || qs ipc call record toggle")) -- record the screen / stop
 hl.bind("Print", hl.dsp.exec_cmd(RISHOT)) -- drag region or click a window
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(RISHOT)) -- same, Windows-style snip
 

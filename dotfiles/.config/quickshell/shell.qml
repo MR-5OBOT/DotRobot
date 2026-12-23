@@ -20,7 +20,7 @@ ShellRoot {
         onRequestPowerProfile: powerProfile.cycle()
         widgetDrops: {
             const drops = {};
-            for (const widget of [launcher, clipboard, calc, powerProfile, keymaps]) {
+            for (const widget of [launcher, clipboard, calc, powerProfile, keymaps, record]) {
                 if (widget.drop > 0 && widget.screen)
                     drops[widget.screen.name] = Math.max(drops[widget.screen.name] || 0, widget.drop);
             }
@@ -39,12 +39,13 @@ ShellRoot {
     PowerProfileMenu { id: powerProfile }      // qs ipc call powerprofile cycle
     Keymaps { id: keymaps }                    // qs ipc call keymaps toggle
     Reminder { id: reminder }                  // qs ipc call reminder toggle
+    RecordMenu { id: record }                  // qs ipc call record toggle
     LazyLoader { source: Quickshell.env("HOME") + "/.config/vimyx/Labels.qml"; active: true } // Receives vimyx commands and draws hints
 
     // One panel at a time: opening any widget closes the island's open surface
     // (the dashboard etc.) and every other widget; opening an island surface
     // closes the widgets.
-    readonly property var widgets: [notifications, launcher, clipboard, wallpicker, calc, powerProfile, keymaps, reminder]
+    readonly property var widgets: [notifications, launcher, clipboard, wallpicker, calc, powerProfile, keymaps, reminder, record]
 
     function closeWidgets(except) {
         for (const w of widgets) {

@@ -40,7 +40,8 @@ PanelWindow {
                         ["Super + S", "Quick fullscreen copy"],
                         ["Print", "Screenshot region or window (rishot)"],
                         ["Super + Shift + S", "Same as Print (rishot)"],
-                        ["X key", "In rishot: copy the text in the area"]
+                        ["X key", "In rishot: copy the text in the area"],
+                        ["Super + R", "Record the screen / stop"]
                     ]
                 }],
                 [{

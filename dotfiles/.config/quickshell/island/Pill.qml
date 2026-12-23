@@ -991,6 +991,26 @@ Item {
      * fills the pill so the PillSurface inside anchors as a direct child would.
      */
 
+    /** Red dot while the screen is recorded (record.sh keeps the file), only while the island is out. */
+    FileView {
+        id: recording
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/recording"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    Rectangle {
+        z: 100
+        visible: recording.loaded && !pill.hidden
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 7 * pill.s
+        width: 6 * pill.s
+        height: width
+        radius: width / 2
+        color: "#e0533f"
+    }
+
     /**
      * Back button to whichever surface opened this one. Drawn by the pill rather
      * than PillSurface so a clipping surface (sysmon's gauges) cannot cut it off;

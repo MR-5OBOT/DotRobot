@@ -36,7 +36,7 @@ Target `island`; the first argument is the monitor (`""` = focused).
 qs ipc call island calendar ""
 ```
 
-Handlers: `home`, `mixer`, `calendar`, `power`, `battery`, `sysmon`, `peek`, `hide`, `dropToasts`, `page` (any surface by name, for testing). The shell's widgets have their own targets: `qs ipc call launcher|clipboard|wallpicker|reminder toggle`.
+Handlers: `home`, `mixer`, `calendar`, `power`, `battery`, `sysmon`, `peek`, `hide`, `dropToasts`, `page` (any surface by name, for testing). The shell's widgets have their own targets: `qs ipc call launcher|clipboard|wallpicker|reminder|record toggle`.
 
 `qs ipc call notifications toggle` opens the notification center; `notifications hide` closes it. Home's inbox button opens the same panel.
 

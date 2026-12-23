@@ -39,6 +39,7 @@ Singleton {
         return best;
     }
     property alias memorySaver: adapter.memorySaver
+    property alias recordMic: adapter.recordMic
 
     /** A screen's own UI scale, picked on the Display page opened on that screen; unset screens use uiScale. */
     function scaleFor(name) {
@@ -73,6 +74,8 @@ Singleton {
             property var uiScales: ({})
             /** Drop closed surfaces 60 s after they close instead of holding them in RAM all session. */
             property bool memorySaver: true
+            /** Screen recordings take the microphone too. */
+            property bool recordMic: false
         }
     }
 }

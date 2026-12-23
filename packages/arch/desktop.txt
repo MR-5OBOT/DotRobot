@@ -12,6 +12,7 @@ dnsmasq
 ffmpegthumbnailer
 file-roller
 gimp
+gpu-screen-recorder
 grim
 gst-plugin-pipewire
 gtk4

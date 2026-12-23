@@ -6,7 +6,7 @@ import "widgets"
 // panel drew its list cards: the panel's own
 // corner radius and palette, surface0 under the pointer, the accent when
 // selected, and the accent bleeding out behind the row as a soft glow.
-// Shared by ActionMenu and PowerProfileMenu so the two stay identical.
+// Shared by PowerProfileMenu and RecordMenu so the two stay identical.
 Item {
     id: root
 
