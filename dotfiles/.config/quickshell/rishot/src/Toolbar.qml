@@ -96,6 +96,8 @@ Item {
         implicitWidth: row.implicitWidth + 12
         implicitHeight: row.implicitHeight + 12
 
+        MouseArea { anchors.fill: parent } // a click between the controls must not draw on the shot
+
         RowLayout {
             id: row
             anchors.centerIn: parent

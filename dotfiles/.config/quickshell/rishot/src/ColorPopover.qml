@@ -36,6 +36,7 @@ Item {
 
     onSelectedChanged: if (!pop.syncing) pop.syncFrom(pop.selected)
     Component.onCompleted: pop.syncFrom(pop.selected)
+    onVisibleChanged: if (!visible) hexField.focus = false
 
     /** Sets sat/val from a point inside the square and emits the new colour. */
     function pickSquare(px, py, w, h) {
@@ -76,6 +77,8 @@ Item {
         border.width: 1
         implicitWidth: 200
         implicitHeight: content.implicitHeight + 24
+
+        MouseArea { anchors.fill: parent } // a click between the controls must not draw on the shot
 
         ColumnLayout {
             id: content
@@ -247,7 +250,7 @@ Item {
                                 t = "#" + t[1] + t[1] + t[2] + t[2] + t[3] + t[3];
                             if (/^#[0-9a-fA-F]{6}$/.test(t)) {
                                 pop.picked(t);
-                                pop.syncFrom(t);
+                                focus = false; // or tool keys and Ctrl+C keep landing in this field
                             } else {
                                 hexFlash.start();
                             }
