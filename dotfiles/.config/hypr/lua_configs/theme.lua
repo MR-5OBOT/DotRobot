@@ -49,20 +49,6 @@ hl.config({
             color_inactive = 0x0a7b398e,
         },
     },
-    group = {
-        groupbar = {
-            enabled = true,
-            font_size = 12,
-            height = 16,
-            text_color = 0xffffffff,
-            col = {
-                active = 0x808080FF,
-                inactive = 0x66777700,
-                locked_active = 0x66ff5500,
-                locked_inactive = 0x66775500
-            }
-        }
-    },
     misc = {
         font_family = "IosevkaTerm Nerd Font"
     }
