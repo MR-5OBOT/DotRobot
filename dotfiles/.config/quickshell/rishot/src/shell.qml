@@ -390,6 +390,19 @@ ShellRoot {
         });
     }
 
+    /** Copies the text in the area instead of the picture; bin/copy-text does the rest and the toast. */
+    function doText() {
+        if (root.exporting) return;
+        root.exporting = true;
+        var target = root.tmpDir + "/rishot-text-" + Date.now() + ".png";
+        grabTo(target, function (ok) {
+            if (!ok) { root.finish("Capture failed", "", true, ""); return; }
+            // Qt.resolvedUrl can't leave src/, so the path comes from the icon's
+            Quickshell.execDetached([root.iconPath.replace("src/rishot.svg", "bin/copy-text"), target, root.iconPath]);
+            Qt.quit();
+        });
+    }
+
     function doSave() {
         if (root.exporting) return;
         root.exporting = true;
@@ -575,6 +588,9 @@ ShellRoot {
                         root.openPopover = "";
                         root.selectTool(t);
                         e.accepted = true;
+                    } else if (root.phase === "editing" && e.text === "x") {
+                        root.doText();
+                        e.accepted = true;
                     } else if (root.phase === "editing" && e.text === "c") {
                         root.openPopover = root.openPopover === "color" ? "" : "color";
                         e.accepted = true;
@@ -654,6 +670,7 @@ ShellRoot {
                     onFillToggled: root.setToolFill(!root.activeFill)
                     onUndoRequested: root.undo()
                     onRedoRequested: root.redo()
+                    onTextRequested: root.doText()
                     onCopyRequested: root.doCopy()
                     onSaveRequested: root.doSave()
                     onCloseRequested: Qt.quit()

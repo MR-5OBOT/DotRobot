@@ -1,0 +1,27 @@
+#!/bin/sh
+# Copy the text in a picture (English and Arabic) to the clipboard, then delete the
+# picture. rishot runs this detached, so its overlay closes at once.
+# Usage: copy-text <picture> <toast icon>
+
+pic=$1 icon=$2
+exec 9>&- # rishot's single-instance lock
+trap 'rm -f -- "$pic"' EXIT
+
+toast() { notify-send -a rishot -i "$icon" -u "$1" -- "$2" "$3"; }
+
+# 3x: at screen size tesseract drops Arabic words. English first, or it misreads English.
+text=$(magick "$pic" -resize 300% png:- | tesseract stdin stdout -l eng+ara --psm 6 2>/dev/null) || {
+	toast critical "Could not read the text" "Are tesseract-data-eng and tesseract-data-ara installed?"
+	exit 1
+}
+# without the page break and the invisible direction marks tesseract adds
+text=$(printf '%s' "$text" | LC_ALL=C sed 's/\xe2\x80[\x8e\x8f]//g' | tr -d '\f')
+
+if [ -z "$(printf '%s' "$text" | tr -d '[:space:]')" ]; then
+	toast normal "No text found" ""
+elif printf '%s' "$text" | wl-copy --type text/plain; then
+	toast normal "Text copied" "$(printf '%s\n' "$text" | head -n 1)"
+else
+	toast critical "Copy failed" ""
+	exit 1
+fi

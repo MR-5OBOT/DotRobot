@@ -37,7 +37,9 @@ PanelWindow {
                         ["Super + Alt + P", "Power profile"],
                         ["Super + Space", "Click labels (Shift = right click)"],
                         ["Super + S", "Quick fullscreen copy"],
-                        ["Print", "Screenshot region or window (rishot)"]
+                        ["Print", "Screenshot region or window (rishot)"],
+                        ["Super + Shift + S", "Same as Print (rishot)"],
+                        ["X key", "In rishot: copy the text in the area"]
                     ]
                 }],
                 [{
@@ -52,9 +54,9 @@ PanelWindow {
                         ["Super + C", "Center window"],
                         ["Super + F", "Fullscreen"],
                         ["Super + Alt + Space", "Toggle floating"],
+                        ["Super + O", "Pop window out on every workspace / back"],
                         ["Super + Escape / W", "Power / wallpapers"],
                         ["Super + Alt + L", "Lock screen"],
-                        ["Super + O", "Pop window out on every workspace / back"],
                         ["Super + 1 … 0", "Switch workspace 1 … 10"],
                         ["Super + Shift + 1 … 0", "Move window to workspace"],
                         ["Super + Tab", "Focus the next monitor"],

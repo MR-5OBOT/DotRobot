@@ -56,6 +56,8 @@ slurp
 sound-theme-freedesktop
 superfile
 telegram-desktop
+tesseract-data-ara
+tesseract-data-eng
 thermald
 ttf-fira-sans
 ttf-iosevkaterm-nerd

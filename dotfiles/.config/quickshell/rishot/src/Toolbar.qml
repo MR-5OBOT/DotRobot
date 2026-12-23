@@ -23,6 +23,7 @@ Item {
     signal fillToggled()
     signal undoRequested()
     signal redoRequested()
+    signal textRequested()
     signal copyRequested()
     signal saveRequested()
     signal closeRequested()
@@ -299,6 +300,16 @@ Item {
 
             Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 20; color: tb.sep; Layout.leftMargin: 3; Layout.rightMargin: 3 }
 
+            IconButton {
+                id: scanBtn
+                icon: "scan"
+                onClicked: tb.textRequested()
+                HoverHandler {
+                    onHoveredChanged: hovered
+                        ? tb.showTip("Copy text", "X", scanBtn.x + row.x + scanBtn.width / 2)
+                        : tb.hideTip("Copy text")
+                }
+            }
             IconButton {
                 id: copyBtn
                 icon: "copy"
