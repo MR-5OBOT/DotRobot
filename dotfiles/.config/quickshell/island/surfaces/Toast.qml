@@ -213,10 +213,13 @@ Item {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            actPill.modelData.invoke();
-                            if (actPill.modelData.identifier === "default")
-                                Notifs.raiseWindow(root.notif);
-                            Notifs.removePopup(root.notif);
+                            var n = root.notif;
+                            var act = actPill.modelData;
+                            var isDefault = act.identifier === "default";
+                            act.invoke();
+                            if (isDefault)
+                                Notifs.raiseWindow(n);
+                            Notifs.removePopup(n);
                         }
                     }
                 }
