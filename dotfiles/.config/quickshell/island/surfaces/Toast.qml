@@ -12,6 +12,9 @@ import "../components"
  * Clicking anywhere dismisses the toast (the notification stays in the inbox);
  * action pills consume their own clicks. Auto-expires via Notifs.expireAt
  * unless the notification is critical.
+ *
+ * A calendar reminder (app "Reminder", body "14:50" or "14:50 · 35 min late")
+ * is laid out as alarm tile, title, and the time on the right.
  */
 Item {
     id: root
@@ -21,6 +24,8 @@ Item {
     required property var notif
 
     readonly property bool critical: Notifs.isCritical(notif)
+    readonly property bool reminder: notif.appName === "Reminder"
+    readonly property var when: notif.body.split(" · ")   // [time, how late]
     readonly property var acts: notif ? notif.actions.filter(function(a) { return a.text.length > 0; }) : []
 
     implicitHeight: Math.max(iconTile.height, col.implicitHeight)
@@ -67,13 +72,23 @@ Item {
     Rectangle {
         id: iconTile
         anchors.left: parent.left
-        anchors.top: parent.top
-        width: 28 * root.s
-        height: 28 * root.s
-        radius: 9 * root.s
-        color: Theme.tileBg
+        y: root.reminder ? (parent.height - height) / 2 : 0
+        width: (root.reminder ? 36 : 28) * root.s
+        height: width
+        radius: (root.reminder ? 11 : 9) * root.s
+        color: root.reminder ? Qt.alpha(Theme.vermLit, 0.13) : Theme.tileBg
         border.width: 1
-        border.color: Theme.border
+        border.color: root.reminder ? Qt.alpha(Theme.vermLit, 0.35) : Theme.border
+
+        GlyphIcon {
+            anchors.centerIn: parent
+            visible: root.reminder
+            width: 21 * root.s
+            height: 21 * root.s
+            name: "alarm"
+            color: Theme.vermLit
+            stroke: 1.9
+        }
 
         Image {
             id: toastImg
@@ -89,12 +104,12 @@ Item {
             sourceSize.height: 56
             fillMode: Image.PreserveAspectCrop
             smooth: true
-            visible: status === Image.Ready
+            visible: status === Image.Ready && !root.reminder
         }
 
         Rectangle {
             anchors.centerIn: parent
-            visible: !toastImg.visible
+            visible: !toastImg.visible && !root.reminder
             width: 7 * root.s
             height: 7 * root.s
             radius: 2 * root.s
@@ -106,10 +121,10 @@ Item {
     Column {
         id: col
         anchors.left: iconTile.right
-        anchors.leftMargin: 10 * root.s
-        anchors.right: closeButton.left
+        anchors.leftMargin: (root.reminder ? 12 : 10) * root.s
+        anchors.right: root.reminder ? timeCol.left : closeButton.left
         anchors.rightMargin: 10 * root.s
-        anchors.top: parent.top
+        y: root.reminder ? (parent.height - height) / 2 : 0
         spacing: 3 * root.s
 
         Text {
@@ -129,7 +144,7 @@ Item {
             spacing: 5 * root.s
 
             Item {
-                visible: root.critical
+                visible: root.critical && !root.reminder
                 anchors.verticalCenter: parent.verticalCenter
                 width: 8 * root.s
                 height: 8 * root.s
@@ -152,12 +167,12 @@ Item {
             }
 
             Text {
-                width: parent.width - (root.critical ? 13 * root.s : 0)
+                width: parent.width - (root.critical && !root.reminder ? 13 * root.s : 0)
                 text: root.notif.summary
                 textFormat: Text.PlainText // titles come from other apps and websites: never parse them as HTML
                 color: Theme.cream
                 font.family: Theme.font
-                font.pixelSize: 11.5 * root.s
+                font.pixelSize: (root.reminder ? 13.5 : 11.5) * root.s
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
@@ -167,7 +182,7 @@ Item {
 
         Text {
             width: parent.width
-            visible: root.notif.body.length > 0
+            visible: root.notif.body.length > 0 && !root.reminder
             text: root.notif.body
             color: Theme.subtle
             font.family: Theme.font
@@ -224,6 +239,32 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Column {
+        id: timeCol
+        visible: root.reminder
+        anchors.right: closeButton.left
+        anchors.rightMargin: 16 * root.s
+        anchors.verticalCenter: parent.verticalCenter
+
+        Text {
+            anchors.right: parent.right
+            text: root.when[0]
+            color: Theme.cream
+            font.family: Theme.font
+            font.pixelSize: 17 * root.s
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+        }
+        Text {
+            anchors.right: parent.right
+            text: root.when[1] ?? Notifs.ageLabel(root.notif)
+            color: root.when[1] ? Theme.vermLit : Theme.dim
+            font.family: Theme.font
+            font.pixelSize: 9.5 * root.s
+            font.weight: Font.Medium
         }
     }
 

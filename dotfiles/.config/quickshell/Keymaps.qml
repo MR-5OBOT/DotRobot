@@ -29,6 +29,7 @@ PanelWindow {
                         ["Super + B", "Battery"],
                         ["Super + I / Alt + I", "Network manager / full editor"],
                         ["Super + V / N / T", "Clipboard / notifications / calendar"],
+                        ["Super + Alt + R", "New reminder (at 14:30, or in 20 min)"],
                         ["Super + =", "Calculator"],
                         ["Super + /", "This sheet"],
                         ["Super + P", "Pause everything playing / resume it"],

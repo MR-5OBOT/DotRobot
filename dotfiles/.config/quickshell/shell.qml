@@ -38,12 +38,13 @@ ShellRoot {
     Calculator { id: calc }                    // qs ipc call calc toggle
     PowerProfileMenu { id: powerProfile }      // qs ipc call powerprofile cycle
     Keymaps { id: keymaps }                    // qs ipc call keymaps toggle
+    Reminder { id: reminder }                  // qs ipc call reminder toggle
     LazyLoader { source: Quickshell.env("HOME") + "/.config/vimyx/Labels.qml"; active: true } // Receives vimyx commands and draws hints
 
     // One panel at a time: opening any widget closes the island's open surface
     // (the dashboard etc.) and every other widget; opening an island surface
     // closes the widgets.
-    readonly property var widgets: [notifications, launcher, clipboard, wallpicker, calc, powerProfile, keymaps]
+    readonly property var widgets: [notifications, launcher, clipboard, wallpicker, calc, powerProfile, keymaps, reminder]
 
     function closeWidgets(except) {
         for (const w of widgets) {

@@ -86,11 +86,10 @@ Singleton {
      * Reminders: when one's time arrives it pops a critical notification, which
      * the island keeps on screen until clicked, and beeps for up to 5s (Notifs
      * cuts the beep via stopBeep() once the toast is dismissed). Fired keys
-     * persist in reminded.json for the day, so a restart never repeats one (the
-     * key holds the time too: a deleted reminder's id can be used again), and one
-     * more than 10 minutes late is marked done instead of being announced.
-     * Reloaded before the first check, so the saved keys are never overwritten by
-     * an empty day.
+     * persist in reminded.json, so a restart never repeats one (the key holds the
+     * time too: a deleted reminder's id can be used again). One missed while the
+     * laptop slept or was off shows late, as "14:50 · 35 min late".
+     * shortcut: looks back to yesterday only; widen `days` if older ones matter.
      */
     property var reminded: ({ date: "", keys: [] })
 
@@ -102,24 +101,26 @@ Singleton {
     function checkReminders() {
         var now = new Date();
         var today = Qt.formatDateTime(now, "yyyy-MM-dd");
-        var nowMin = now.getHours() * 60 + now.getMinutes();
-        var keys = root.reminded.date === today ? root.reminded.keys.slice() : [];
+        var days = [Qt.formatDateTime(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1), "yyyy-MM-dd"), today];
+        var keys = root.reminded.keys.filter(function (k) { return days.some(function (d) { return k.indexOf("@" + d + "T") > 0; }); });
         var changed = root.reminded.date !== today;
-        var list = root.forDate(today);
+        var list = root.forDate(days[0]).concat(root.forDate(today));
         for (var i = 0; i < list.length; i++) {
             var e = list[i];
-            var key = e.id + "@" + today + "T" + e.time;
-            if (keys.indexOf(key) >= 0)
-                continue;
+            var key = e.id + "@" + e.date + "T" + e.time;
             var start = root.minutesOf(e.time);
-            if (start < 0 || nowMin < start)
+            if (start < 0 || keys.indexOf(key) >= 0)
+                continue;
+            var p = e.date.split("-");
+            var late = Math.floor((now - new Date(p[0], p[1] - 1, p[2], 0, start)) / 60000);
+            if (late < 0)
                 continue;
             keys.push(key);
             changed = true;
-            if (nowMin - start > 10)
-                continue;
-            Quickshell.execDetached(["notify-send", "-a", "Calendar", "-u", "critical", "-i", "x-office-calendar",
-                "📅 " + e.text, e.time]);
+            // checked every 30s, so up to a minute late is on time
+            var note = late < 2 ? "" : " · " + (late < 60 ? late + " min late" : Math.floor(late / 60) + " h late");
+            Quickshell.execDetached(["notify-send", "-a", "Reminder", "-u", "critical", "-i", "x-office-calendar",
+                "--", e.text, e.time + note]);
             beep.running = true;
         }
         if (changed) {

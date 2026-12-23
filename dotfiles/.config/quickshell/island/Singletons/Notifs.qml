@@ -56,7 +56,7 @@ Singleton {
         if (!n || n.urgency !== NotificationUrgency.Critical)
             return false;
         var app = n.appName || n.app || "";
-        return app === "Calendar" || app === "Battery" || n.appIcon === "battery-caution";
+        return app === "Reminder" || app === "Battery" || n.appIcon === "battery-caution";
     }
 
     /** The toast actually shown is the newest popup; critical flags whether it must never be covered. */
@@ -257,7 +257,7 @@ Singleton {
     }
 
     function removePopup(n) {
-        if (n.appName === "Calendar")
+        if (n.appName === "Reminder")
             Events.stopBeep();
         root.popups = root.popups.filter(function(p) { return p !== n; });
     }
