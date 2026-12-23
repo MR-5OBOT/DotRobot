@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Monitor speakers silent while something is playing: restart the PC's sound system (cuts all sound for a moment).
+systemctl --user restart wireplumber pipewire pipewire-pulse &&
+	echo "Sound restarted, press play. Still silent? Open the laptop lid and pull the monitor's power cable for 30 s."
