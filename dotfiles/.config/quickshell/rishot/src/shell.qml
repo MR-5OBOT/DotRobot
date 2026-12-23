@@ -111,11 +111,11 @@ ShellRoot {
 
     function textSize() { return activeWidth * 5 + 8; }
 
-    property var overlays: []
-    readonly property bool captureReady: overlays.length > 0
-        && overlays.length === Quickshell.screens.length
-        && overlays.every(w => w.captureReady)
-    property int captureFails: 0
+    /** The one screen this session shoots: the focused one, named by bin/rishot. */
+    readonly property var shotScreen: Quickshell.screens.find(s => s.name === Quickshell.env("RISHOT_SCREEN"))
+        || Quickshell.screens[0]
+    property var overlay: null
+    readonly property bool captureReady: overlay !== null && overlay.captureReady
 
     readonly property string homeDir: Quickshell.env("HOME") || "/tmp"
     readonly property string tmpDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
@@ -126,11 +126,6 @@ ShellRoot {
     // Hyprland uses screencopy; grim is the fallback if no frame arrives.
     property string captureBackend: "screencopy"
     property bool fellBack: false
-    readonly property real captureScale: {
-        var s = Quickshell.screens, m = 1;
-        for (var i = 0; i < s.length; i++) m = Math.max(m, s[i].devicePixelRatio || 1);
-        return Math.ceil(m);
-    }
     readonly property string frozenPng: tmpDir + "/rishot-frozen.png"
     property string frozenSource: ""
 
@@ -140,6 +135,12 @@ ShellRoot {
         return u.indexOf("file://") === 0 ? u.substring(7) : u;
     }
 
+    /** Keeps a point on shotScreen: a drag past its edge reports points beyond it. */
+    function onScreen(gx, gy) {
+        var s = shotScreen;
+        return { x: Math.max(s.x, Math.min(gx, s.x + s.width)), y: Math.max(s.y, Math.min(gy, s.y + s.height)) };
+    }
+
     function beginSelection(gx, gy) {
         pressPoint = { x: gx, y: gy };
         capturing = true;
@@ -147,14 +148,15 @@ ShellRoot {
     }
     function updateSelection(gx, gy) {
         if (!pressPoint) return;
-        globalSel = Coords.rectFromPoints(pressPoint, { x: gx, y: gy });
+        globalSel = Coords.rectFromPoints(pressPoint, onScreen(gx, gy));
     }
     function endSelection() {
         capturing = false;
         pressPoint = null;
         if (globalSel && globalSel.w > 2 && globalSel.h > 2) { phase = "editing"; hoverWindow = null; }
         else if (hoverWindow) {
-            globalSel = { x: hoverWindow.x, y: hoverWindow.y, w: hoverWindow.w, h: hoverWindow.h };
+            var h = hoverWindow;
+            globalSel = Coords.rectFromPoints(onScreen(h.x, h.y), onScreen(h.x + h.w, h.y + h.h));
             phase = "editing";
             hoverWindow = null;
         } else globalSel = null;
@@ -174,13 +176,13 @@ ShellRoot {
      */
     function updateResize(gx, gy) {
         if (resizing === null || !globalSel) return;
-        var s = globalSel, m = 8;
+        var s = globalSel, m = 8, p = onScreen(gx, gy);
         var x0 = s.x, y0 = s.y, x1 = s.x + s.w, y1 = s.y + s.h;
         var r = resizing;
-        if (r === "l" || r === "tl" || r === "bl") x0 = Math.min(gx, x1 - m);
-        if (r === "r" || r === "tr" || r === "br") x1 = Math.max(gx, x0 + m);
-        if (r === "t" || r === "tl" || r === "tr") y0 = Math.min(gy, y1 - m);
-        if (r === "b" || r === "bl" || r === "br") y1 = Math.max(gy, y0 + m);
+        if (r === "l" || r === "tl" || r === "bl") x0 = Math.min(p.x, x1 - m);
+        if (r === "r" || r === "tr" || r === "br") x1 = Math.max(p.x, x0 + m);
+        if (r === "t" || r === "tl" || r === "tr") y0 = Math.min(p.y, y1 - m);
+        if (r === "b" || r === "bl" || r === "br") y1 = Math.max(p.y, y0 + m);
         globalSel = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
 
@@ -333,72 +335,13 @@ ShellRoot {
     }
     readonly property string defaultPath: shotsDir + "/" + timestampName()
 
-    function anchorOverlay() {
-        if (!globalSel) return null;
-        for (var i = 0; i < overlays.length; i++) {
-            var w = overlays[i];
-            var s = w.modelData;
-            if (globalSel.x >= s.x && globalSel.x < s.x + s.width
-                && globalSel.y >= s.y && globalSel.y < s.y + s.height) return w;
-        }
-        return overlays.length ? overlays[0] : null;
-    }
-
-    function spansMonitors() {
-        if (!globalSel) return false;
-        var hit = 0;
-        for (var i = 0; i < overlays.length; i++) {
-            var s = overlays[i].modelData;
-            if (Coords.intersectRect(globalSel, { x: s.x, y: s.y, width: s.width, height: s.height })) hit++;
-        }
-        return hit > 1;
-    }
-
     function grabTo(path, after) {
         if (textEditing) commitText();
-        var w = anchorOverlay();
-        if (!w) { if (after) after(false); return; }
-        if (spansMonitors()) { seamStitch(path, after); return; }
-        w.grabExport(path, function (ok) {
+        if (!overlay) { if (after) after(false); return; }
+        overlay.grabExport(path, function (ok) {
             console.log("rishot: grab " + path + " => " + ok);
             if (after) after(ok);
         });
-    }
-
-    function seamStitch(path, after) {
-        var slices = [];
-        for (var i = 0; i < overlays.length; i++) {
-            var s = overlays[i].modelData;
-            var inter = Coords.intersectRect(globalSel, { x: s.x, y: s.y, width: s.width, height: s.height });
-            if (!inter) continue;
-            slices.push({
-                win: overlays[i],
-                tmp: root.tmpDir + "/rishot-seam-" + i + ".png",
-                ox: Math.round(s.x + inter.x - globalSel.x),
-                oy: Math.round(s.y + inter.y - globalSel.y)
-            });
-        }
-        if (slices.length === 0) { if (after) after(false); return; }
-        if (slices.length === 1) { slices[0].win.grabExport(path, after); return; }
-        var done = 0, okAll = true;
-        for (var j = 0; j < slices.length; j++) {
-            (function (sl) {
-                sl.win.grabExport(sl.tmp, function (ok) {
-                    if (!ok) okAll = false;
-                    done += 1;
-                    if (done === slices.length) compositeSlices(slices, path, okAll, after);
-                });
-            })(slices[j]);
-        }
-    }
-
-    function compositeSlices(slices, path, okAll, after) {
-        if (!okAll) { console.log("rishot: seam-stitch slice grab failed"); if (after) after(false); return; }
-        var args = ["magick", "-size", Math.round(globalSel.w) + "x" + Math.round(globalSel.h), "xc:black"];
-        for (var i = 0; i < slices.length; i++)
-            args = args.concat([slices[i].tmp, "-geometry", "+" + slices[i].ox + "+" + slices[i].oy, "-composite"]);
-        args.push(path);
-        stitchProc.runWith(args, after);
     }
 
     /** Maps an absolute path under $HOME to a ~-prefixed display string. */
@@ -543,7 +486,7 @@ ShellRoot {
     Process {
         id: grabProc
         function start() {
-            command = ["sh", "-c", "command -v grim >/dev/null 2>&1 || exit 127; grim \"$1\" && [ -s \"$1\" ]", "_", root.frozenPng];
+            command = ["sh", "-c", "command -v grim >/dev/null 2>&1 || exit 127; grim -o \"$2\" \"$1\" && [ -s \"$1\" ]", "_", root.frozenPng, root.shotScreen.name];
             running = true;
         }
         onExited: (code) => {
@@ -564,35 +507,13 @@ ShellRoot {
     }
 
     Process {
-        id: stitchProc
-        property var cb: null
-        function runWith(args, after) { cb = after; command = args; running = true; }
-        onExited: (code) => {
-            console.log("rishot: seam-stitch composite exit " + code);
-            seamCleanup.command = ["sh", "-c", "rm -f \"$1\"/rishot-seam-*.png", "_", root.tmpDir];
-            seamCleanup.running = true;
-            var f = cb;
-            cb = null;
-            if (f) f(code === 0);
-        }
-    }
-
-    Process { id: seamCleanup }
-
-    Process {
         id: mkdirProc
         running: true
         command: ["mkdir", "-p", root.shotsDir]
     }
 
-    function toolbarFor(win) {
-        if (phase !== "editing" || !globalSel) return { visible: false, x: 0, y: 0 };
-        if (anchorOverlay() !== win) return { visible: false, x: 0, y: 0 };
-        return { visible: true };
-    }
-
     Variants {
-        model: Quickshell.screens
+        model: [root.shotScreen]
 
         PanelWindow {
             id: win
@@ -604,7 +525,7 @@ ShellRoot {
             anchors { top: true; left: true; right: true; bottom: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
-            // Freeze every output before stealing focus or hover from open widgets.
+            // Freeze the screen before stealing focus or hover from open widgets.
             mask: Region { item: root.captureReady ? keyScope : null }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: root.captureReady ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -612,7 +533,6 @@ ShellRoot {
 
             readonly property bool captureReady: ov.ready
             readonly property string scrName: win.modelData.name
-            readonly property bool showToolbar: root.toolbarFor(win).visible
 
             readonly property var selLocal: root.globalSel
                 ? Coords.intersectRect(root.globalSel,
@@ -672,7 +592,6 @@ ShellRoot {
                     anchors.fill: parent
                     screenData: win.modelData
                     captureBackend: root.captureBackend
-                    captureScale: root.captureScale
                     frozenSource: root.frozenSource
                     globalSel: root.globalSel
                     capturing: root.capturing
@@ -699,11 +618,8 @@ ShellRoot {
                             grabProc.start();
                             return;
                         }
-                        root.captureFails += 1;
-                        if (root.captureFails >= Quickshell.screens.length) {
-                            console.warn("rishot: no screen produced a frame, quitting");
-                            Qt.quit();
-                        }
+                        console.warn("rishot: the screen produced no frame, quitting");
+                        Qt.quit();
                     }
                     onTextChanged: (t) => { if (root.draft && root.draft.type === "text") { root.draft.text = t; root.bumpAnn(); } }
                     onTextCommitted: root.commitText()
@@ -711,7 +627,7 @@ ShellRoot {
 
                 Toolbar {
                     id: toolbar
-                    visible: win.showToolbar && win.selLocal !== null
+                    visible: root.phase === "editing" && win.selLocal !== null
                     tools: root.toolDescriptors
                     activeTool: root.activeTool
                     activeColor: root.activeColor
@@ -776,8 +692,8 @@ ShellRoot {
 
             }
 
-            Component.onCompleted: root.overlays = root.overlays.concat([win])
-            Component.onDestruction: root.overlays = root.overlays.filter(w => w !== win)
+            Component.onCompleted: root.overlay = win
+            Component.onDestruction: root.overlay = null
 
             function grabExport(path, cb) { ov.grabExport(path, cb); }
         }

@@ -10,7 +10,6 @@ Item {
 
     required property var screenData
     property string captureBackend: "screencopy"
-    property real captureScale: 1
     property string frozenSource: ""
 
     /** Whichever frozen source is live, and its readiness, so the effects and
@@ -62,11 +61,10 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
         /**
-         * The frozen screen image every effect and the export sample from. A ScreencopyView grabs this output directly. The fallback uses a full-desktop PNG
-         * from grim and frozenPng shows this output's slice of it (the
-         * sourceClipRect in device pixels is the logical geometry times the
-         * capture scale). Only one is live per session; both fill the overlay,
-         * so blur, loupe and export sample the same coordinates.
+         * The frozen screen image every effect and the export sample from: a
+         * ScreencopyView, or grim's PNG of this output as the fallback. Only one
+         * is live per session; both fill the overlay, so blur, loupe and export
+         * sample the same coordinates.
          */
         ScreencopyView {
             id: frozenWlr
@@ -82,10 +80,6 @@ Item {
             anchors.fill: parent
             visible: overlay.captureBackend === "image"
             source: overlay.captureBackend === "image" ? overlay.frozenSource : ""
-            sourceClipRect: Qt.rect(overlay.sx * overlay.captureScale,
-                                    overlay.sy * overlay.captureScale,
-                                    overlay.width * overlay.captureScale,
-                                    overlay.height * overlay.captureScale)
             fillMode: Image.Stretch
             cache: false
             smooth: true
@@ -333,37 +327,6 @@ Item {
         onWheel: (w) => { if (w.angleDelta.y !== 0) overlay.wheelStep(w.angleDelta.y > 0 ? 1 : -1); w.accepted = true; }
     }
 
-    /**
-     * True when the named global edge of the selection lies on this screen
-     * rather than being a clip artifact of intersectRect. A handle that drags
-     * an off-screen edge would otherwise sit pinned at the monitor seam and,
-     * once dragged, collapse that edge onto the seam; gating on the real edge
-     * keeps each edge grabbable on exactly one screen.
-     *
-     * Edge handles ("t", "b", "l", "r") name a single shared edge that can span
-     * several monitors. Their handle sits at the global midpoint of that edge,
-     * so gating only on edge presence would draw a duplicate, grabbable handle
-     * on every monitor the edge crosses. The perpendicular midpoint check below
-     * pins each edge handle to the one monitor that actually contains it.
-     */
-    function edgeOnScreen(role) {
-        if (!globalSel) return false;
-        var eps = 0.5;
-        if (role.indexOf("l") >= 0 && globalSel.x < sx - eps) return false;
-        if (role.indexOf("r") >= 0 && globalSel.x + globalSel.w > sx + width + eps) return false;
-        if (role.indexOf("t") >= 0 && globalSel.y < sy - eps) return false;
-        if (role.indexOf("b") >= 0 && globalSel.y + globalSel.h > sy + height + eps) return false;
-        if (role === "t" || role === "b") {
-            var mx = globalSel.x + globalSel.w / 2;
-            if (mx < sx - eps || mx >= sx + width + eps) return false;
-        }
-        if (role === "l" || role === "r") {
-            var my = globalSel.y + globalSel.h / 2;
-            if (my < sy - eps || my >= sy + height + eps) return false;
-        }
-        return true;
-    }
-
     Item {
         id: resizeHandles
         anchors.fill: parent
@@ -389,13 +352,11 @@ Item {
                 readonly property real cy: overlay.localSel
                     ? overlay.localSel.y + modelData.ay * overlay.localSel.h : 0
                 readonly property real visSize: modelData.corner ? 10 : 8
-                readonly property bool real: { overlay.globalSel; return overlay.edgeOnScreen(modelData.role); }
 
                 x: cx - 9
                 y: cy - 9
                 width: 18
                 height: 18
-                visible: real
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -410,7 +371,6 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent
-                    enabled: handle.real
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton
                     cursorShape: handle.modelData.cur
