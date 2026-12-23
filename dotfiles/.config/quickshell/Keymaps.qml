@@ -54,6 +54,7 @@ PanelWindow {
                         ["Super + Alt + Space", "Toggle floating"],
                         ["Super + Escape / W", "Power / wallpapers"],
                         ["Super + Alt + L", "Lock screen"],
+                        ["Super + O", "Pop window out on every workspace / back"],
                         ["Super + 1 … 0", "Switch workspace 1 … 10"],
                         ["Super + Shift + 1 … 0", "Move window to workspace"],
                         ["Super + Tab", "Focus the next monitor"],

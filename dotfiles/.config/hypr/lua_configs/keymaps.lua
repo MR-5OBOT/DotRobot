@@ -8,6 +8,7 @@ local RISHOT = os.getenv("HOME") .. "/.config/quickshell/rishot/bin/rishot"
 local QS = require("lua_configs.qs")
 local focusDir = require("lua_configs.smartfocus") -- Super+H/J/K/L
 local monitorKeys = require("lua_configs.monitorkeys") -- Super+Tab keys
+local popout = require("lua_configs.popout") -- Super+O
 -- the island bar lives inside the main quickshell config (quickshell/island/)
 local ISLAND = "qs ipc call island"
 
@@ -16,6 +17,7 @@ hl.bind(mainMod .. " + X", hl.dsp.window.close())
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mainMod .. " + C", hl.dsp.window.center())
 hl.bind(mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + O", popout) -- small, in the corner, on every workspace (toggle)
 -- lockscreen: pauses whatever is playing, then hyprlock (fingerprint unlock)
 local LOCK = os.getenv("HOME") .. "/.config/quickshell/island/scripts/lock.sh"
 hl.bind(mainMod .. " + ALT + L", hl.dsp.exec_cmd(LOCK))
