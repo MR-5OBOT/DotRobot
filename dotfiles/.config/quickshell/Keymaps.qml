@@ -110,6 +110,7 @@ PanelWindow {
                         ["Alt + X", "Close pane, whatever runs in it (asks)"],
                         ["Prefix + [", "Copy mode: the screen in nvim, at the cursor"],
                         ["Prefix + Y", "Copy the last command's output"],
+                        ["Prefix + F / Shift + F", "Type a label: copy a word / lines (Esc ends)"],
                         ["/ / V / Y / Q", "In copy mode: search / select / copy + close / quit"],
                         ["Prefix + ?", "Search every kitty key and action"],
                         ["Prefix + Alt + Space", "Send Alt + Space to the program"]
