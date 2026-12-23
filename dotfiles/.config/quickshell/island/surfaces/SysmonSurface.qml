@@ -59,17 +59,14 @@ PillSurface {
     }
 
     function speedFail(msg) {
+        root.stopSpeed();
         root.speedError = msg;
-        root.speedRunning = false;
-        root.speedPhase = "";
         root.speedDone = false;
-        speedPingProc.running = false;
-        speedDlProc.running = false;
-        speedUlProc.running = false;
     }
 
     function startSpeed() {
-        if (root.speedRunning) return;
+        // A killed curl reports after it exits; starting sooner would hand that report to the new test.
+        if (root.speedRunning || speedPingProc.running || speedDlProc.running || speedUlProc.running) return;
         root.speedRunning = true;
         root.speedDone = false;
         root.speedError = "";
@@ -92,13 +89,15 @@ PillSurface {
 
     Process {
         id: speedPingProc
+        // `timeout 0`, here and below, sets no limit: it passes a stop on to curl, which outlives a bare sh.
         // Round trip ≈ the TCP handshake (connect minus DNS), not the whole HTTPS request.
-        command: ["sh", "-c",
+        command: ["timeout", "0", "sh", "-c",
             "out=$(curl -s -m 6 -o /dev/null -w '%{time_namelookup} %{time_connect}' https://speed.cloudflare.com/meta 2>/dev/null); " +
             "rc=$?; [ \"$rc\" -ne 0 ] && { echo \"__FAIL__\"; exit 0; }; " +
             "set -- $out; awk -v n=\"$1\" -v c=\"$2\" 'BEGIN { printf \"%.4f\", c - n }'"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.speedRunning) return;
                 var txt = this.text.trim();
                 if (txt === "__FAIL__" || txt.length === 0) {
                     root.speedFail("No internet connection");
@@ -117,12 +116,13 @@ PillSurface {
         // One transfer capped at 8s: whatever arrived, over the time it took to arrive.
         // The -m timeout is the normal end on slower links, not a failure. Cloudflare
         // refuses __down sizes of 100MB and up (403), so 50MB is the ceiling.
-        command: ["sh", "-c",
+        command: ["timeout", "0", "sh", "-c",
             "out=$(curl -s -m 8 -o /dev/null -w '%{size_download} %{time_total} %{time_starttransfer}' 'https://speed.cloudflare.com/__down?bytes=50000000' 2>/dev/null); " +
             "set -- $out; [ \"${1:-0}\" -gt 100000 ] 2>/dev/null || { echo \"__FAIL__\"; exit 0; }; " +
             "awk -v b=\"$1\" -v t=\"$2\" -v s=\"$3\" 'BEGIN { d = t - s; if (d <= 0) d = t; printf \"%.1f\", b * 8 / d / 1000000 }'"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.speedRunning) return;
                 var txt = this.text.trim();
                 if (txt === "__FAIL__" || txt.length === 0) {
                     root.speedFail("Connection lost during download");
@@ -139,12 +139,13 @@ PillSurface {
     Process {
         id: speedUlProc
         // Streamed (-T -) so curl sends as it reads instead of buffering the body first.
-        command: ["sh", "-c",
+        command: ["timeout", "0", "sh", "-c",
             "out=$(head -c 100000000 /dev/zero | curl -s -m 8 -o /dev/null -w '%{size_upload} %{time_total} %{time_pretransfer}' -X POST -H 'Content-Type: application/octet-stream' -T - 'https://speed.cloudflare.com/__up' 2>/dev/null); " +
             "set -- $out; [ \"${1:-0}\" -gt 100000 ] 2>/dev/null || { echo \"__FAIL__\"; exit 0; }; " +
             "awk -v b=\"$1\" -v t=\"$2\" -v s=\"$3\" 'BEGIN { d = t - s; if (d <= 0) d = t; printf \"%.1f\", b * 8 / d / 1000000 }'"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.speedRunning) return;
                 var txt = this.text.trim();
                 if (txt === "__FAIL__" || txt.length === 0) {
                     root.speedFail("Connection lost during upload");

@@ -101,13 +101,11 @@ PillSurface {
         }
     }
 
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
+    /** Set by the pill from its clock, which also re-reads the time on wake. */
+    property date now
 
-    readonly property string hhmm: Qt.formatDateTime(clock.date, "HH:mm")
-    readonly property string dateLine: Qt.formatDateTime(clock.date, "dddd, yyyy-MM-dd")
+    readonly property string hhmm: Qt.formatDateTime(now, "HH:mm")
+    readonly property string dateLine: Qt.formatDateTime(now, "dddd, yyyy-MM-dd")
 
     // ---- quick toggles -----------------------------------------------------
     readonly property var sink: Pipewire.defaultAudioSink

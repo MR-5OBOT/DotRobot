@@ -10,7 +10,7 @@ PanelWindow {
     id: win
 
     property bool open: false
-    readonly property real s: Island.Flags.scaleFor(screen ? screen.name : "")
+    readonly property real s: screen ? (screen.height / 1080) * Island.Flags.scaleFor(screen.name) : 1
 
     function toggle(monitor) {
         const target = Quickshell.screens.find(s => s.name === monitor) || Island.Monitors.focusedScreen;

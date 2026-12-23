@@ -58,8 +58,6 @@ Item {
         onTriggered: pill.retractSurface = ""
     }
 
-    Component.onCompleted: if (waveWanted) Cava.viewers++
-
     property bool hovered: false
     /**
      * True while a reveal interaction is in flight: the pointer touched the
@@ -1037,6 +1035,7 @@ Item {
             barWindow: pill.barWindow
             morphCloseness: pill.morphCloseness
             screenName: pill.screenName
+            now: sysClock.date
             onRequestSurface: (name) => pill.requestSurface(name)
             onRequestClose: pill.requestClose()
         }
@@ -1062,6 +1061,7 @@ Item {
         sourceComponent: Calendar {
             s: pill.calendarS
             open: pill.calendarOpen
+            today: sysClock.date
             morphCloseness: pill.morphCloseness
         }
     }

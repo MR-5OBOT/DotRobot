@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import Quickshell
 import "../Singletons"
 import "../components"
 
@@ -33,7 +32,8 @@ PillSurface {
 
     readonly property var loc: Qt.locale("en_US")
 
-    readonly property date today: sysClock.date
+    /** Set by the pill from its clock, which also re-reads the time on wake. */
+    property date today
     property int viewYear: today.getFullYear()
     property int viewMonth: today.getMonth()
 
@@ -97,11 +97,6 @@ PillSurface {
 
     ameForm: focused ? "ring" : "soul"
     amePoint: focused ? Qt.point(focusX, focusY) : soulPoint
-
-    SystemClock {
-        id: sysClock
-        precision: SystemClock.Minutes
-    }
 
     function firstWeekdayOffset(year, month) {
         var d = new Date(year, month, 1).getDay();

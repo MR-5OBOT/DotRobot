@@ -25,7 +25,7 @@ Singleton {
     readonly property int state: dev ? dev.state : UPowerDeviceState.Unknown
 
     readonly property bool charging: state === UPowerDeviceState.Charging
-    readonly property bool full: state === UPowerDeviceState.FullyCharged || pct >= 100
+    readonly property bool full: !discharging && (state === UPowerDeviceState.FullyCharged || pct >= 100)
     readonly property bool discharging: state === UPowerDeviceState.Discharging
     readonly property bool low: !charging && pct <= 20
 
