@@ -247,8 +247,8 @@ Singleton {
     function pruneOld(now) {
         now = now || Date.now();
         var cutoff = now - 3600000;
-        root.history = root.history.filter(function(h) { return (h.ts || now) >= cutoff; });
-        var stale = tracked.filter(function(n) { return (arrivalMs[n.id] || now) < cutoff; });
+        root.history = root.history.filter(function(h) { return root.isCritical(h) || (h.ts || now) >= cutoff; });
+        var stale = tracked.filter(function(n) { return !root.isCritical(n) && (arrivalMs[n.id] || now) < cutoff; });
         if (stale.length === 0) return;
         var d = Object.assign({}, userDismissed);
         for (var i = 0; i < stale.length; i++) d[stale[i].id] = true;
@@ -269,7 +269,16 @@ Singleton {
         var e = Object.assign({}, root.expireAt);
         e[n.id] = Date.now() + 3000;
         root.expireAt = e;
-        root.popups = root.popups.concat([n]).slice(-3);
+        var next = root.popups.concat([n]);
+        while (next.length > 3) {
+            var drop = -1;
+            for (var i = 0; i < next.length; i++) {
+                if (!root.isCritical(next[i])) { drop = i; break; }
+            }
+            if (drop < 0) break;
+            next.splice(drop, 1);
+        }
+        root.popups = next;
         root.toasted();
     }
 
@@ -284,14 +293,13 @@ Singleton {
     }
 
     /**
-     * Drop every pending popup at once. Used when a transient OSD covers a
-     * non-critical toast: the toast is retired permanently instead of
+     * Drop every non-critical pending popup at once. Used when a transient OSD
+     * covers a non-critical toast: the toast is retired permanently instead of
      * reappearing when the OSD ends and looking like a second notification.
-     * The notification itself stays tracked, so the inbox and unread dot
-     * still show it.
+     * Critical alerts and tracked inbox entries stay untouched.
      */
     function clearPopups() {
-        root.popups = [];
+        root.popups = root.popups.filter(function(p) { return root.isCritical(p); });
     }
 
     /** Drop one app's pending popups (inbox untouched); true if any were up. */
