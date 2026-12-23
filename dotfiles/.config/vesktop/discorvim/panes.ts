@@ -92,7 +92,7 @@ const find = (pane: ListPane, key: string | undefined) => {
 
 /** the user behind the highlighted item: a member, a friend, or a DM's recipient */
 export function highlightedUser(): string | undefined {
-    if (!inList()) return;
+    if (!inList() || focused === "servers") return;
     const key = highlighted[focused];
     // in a DM the members pane is the profile sidebar, with nothing to highlight: the DM's own user
     const id = key?.split("___")[1] ?? (focused === "members" ? SelectedChannelStore.getChannelId() : undefined);

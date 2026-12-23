@@ -26,6 +26,7 @@ let counter: HTMLElement;
 let items: Item[] = [];
 let shown: Item[] = [];
 let sel = 0;
+let firstDrawn = 0;
 let afterSelect: () => void = () => { };
 let searchMessages = false;
 let searchPage = 0;
@@ -101,8 +102,9 @@ function label(text: string, at: number[]) {
     const span = Object.assign(document.createElement("span"), { className: "discorvim-picker-label" });
     let plain = "";
     const flush = () => { if (plain) span.append(plain); plain = ""; };
-    [...text].forEach((ch, i) => {
-        if (!at.includes(i)) return void (plain += ch);
+    // graphemes, so an emoji made of several characters stays whole
+    [...new Intl.Segmenter().segment(text)].forEach(({ segment: ch, index }) => {
+        if (!at.some(i => i >= index && i < index + ch.length)) return void (plain += ch);
         flush();
         span.append(Object.assign(document.createElement("mark"), { textContent: ch }));
     });
@@ -120,9 +122,11 @@ function render() {
         scored.sort((a, b) => b[1].score - a[1].score);
         shown = scored.map(([it, m]) => (matches.set(it, m.at), it));
     } else shown = items;
-    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    sel = Math.max(0, Math.min(sel, shown.length - 1));
+    firstDrawn = Math.min(sel, Math.max(firstDrawn, sel - 49));
     counter.textContent = searchMessages ? (searchTotal ? `${searchPage * 25 + 1}–${searchPage * 25 + shown.length} / ~${searchTotal} · ${searchPage === 399 ? "refine search" : "PgUp/PgDn"}` : "") : `${shown.length}/${items.length}`;
-    list.replaceChildren(...shown.slice(0, 50).map((it, i) => {
+    list.replaceChildren(...shown.slice(firstDrawn, firstDrawn + 50).map((it, n) => {
+        const i = firstDrawn + n;
         const row = document.createElement("div");
         row.className = "discorvim-picker-row";
         if (i === sel) row.dataset.selected = "";

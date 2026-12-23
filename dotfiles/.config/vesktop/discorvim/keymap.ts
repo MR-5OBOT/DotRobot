@@ -136,12 +136,12 @@ export function deleteSelection() {
     });
 }
 
-/** / after a prefix (or in the help sheet): fuzzy-find a binding by what it does, and run it */
-export function searchKeys(prefix: string) {
+/** / after a prefix (or in the help sheet): fuzzy-find a binding by what it does, and run it like its keys would */
+export function searchKeys(prefix: string, run: (b: Binding) => void) {
     const items = bindings.filter(b => b.keys.startsWith(prefix) && b.keys !== prefix).map(b => ({
         label: b.desc,
         hint: pretty(b.keys),
-        select: () => b.run(),
+        select: () => run(b),
     }));
     picker.openList(prefix ? `Keys: ${pretty(prefix).trim()}` : "Keys", items, () => { });
 }

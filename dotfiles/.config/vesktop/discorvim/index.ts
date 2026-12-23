@@ -10,7 +10,7 @@ import { AccessibilityStore, FluxDispatcher, PendingReplyStore, React, SelectedC
 import * as cursor from "./cursor";
 import { clearComposer, keybind, logger } from "./discord";
 import { closeHelp, helpOpen, hideWhichKey, scrollHelp, showWhichKey, toggleHelp } from "./hud";
-import { byKeys, deleteSelection, isPrefix, searchKeys, yankSelection } from "./keymap";
+import { Binding, byKeys, deleteSelection, isPrefix, searchKeys, yankSelection } from "./keymap";
 import { isEditable, mode, somethingOpen } from "./mode";
 import { listNameColor, messageNameColor, patches } from "./names";
 import * as panes from "./panes";
@@ -228,15 +228,31 @@ function onKeyDown(e: KeyboardEvent) {
     schedule();
 }
 
+function runBinding(binding: Binding) {
+    if (binding.in === "messages" && panes.current() !== "messages") return;
+    // visual mode only moves; acting on the selection is y and Ctrl-d
+    if (cursor.visual() && binding.group !== "Moving") return;
+    // bindings meant to start typing (i, a, r) keep the focus they give the message box
+    keepNormalUntil = binding.insert ? 0 : Date.now() + 1500;
+    try {
+        binding.run();
+    } catch (err) {
+        logger.error(`${binding.keys} failed`, err);
+    }
+}
+
 function handleKey(e: KeyboardEvent) {
     if ((e as any).discorvim) return;
     const qs = quickSwitcher();
     if (qs) return onSwitcherKey(e, qs);
 
-    // only scrolling repeats while held. Any other key bound here is swallowed, or Discord would act on the repeats
-    // (its own Ctrl-U is the member list)
+    // only scrolling, and moving in the picker, repeat while held. Any other key bound here is swallowed, or Discord
+    // would act on the repeats (its own Ctrl-U is the member list)
     const name = keyName(e) ?? "";
-    if (e.isComposing || e.repeat && !/^[jkdu]$/.test(name)) {
+    const repeats = picker.isOpen() ? /^(Arrow(Down|Up)|<C-[jknp]>)$/ : /^[jkdu]$/;
+    if (e.isComposing || e.repeat && !repeats.test(name || e.key)) {
+        // Enter still held after picking Reply in the key search would send a draft already in the message box
+        if (e.repeat && name === "<CR>" && !e.shiftKey && isEditable(document.activeElement) && isComposer(document.activeElement)) return consume(e);
         if (helpOpen() || pending || name === "<C-k>" || byKeys.has(name) && !isEditable(document.activeElement) && !somethingOpen()) consume(e);
         return;
     }
@@ -253,7 +269,7 @@ function handleKey(e: KeyboardEvent) {
         if (k === "<Esc>" || k === "?" || k === "q") closeHelp();
         else if (k === "/") {
             closeHelp();
-            searchKeys("");
+            searchKeys("", runBinding);
         }
         else if (k === "j") scrollHelp(40);
         else if (k === "k") scrollHelp(-40);
@@ -314,7 +330,7 @@ function handleKey(e: KeyboardEvent) {
         consume(e);
         const prefix = pending;
         reset();
-        return searchKeys(prefix);
+        return searchKeys(prefix, runBinding);
     }
 
     const seq = pending + key;
@@ -330,16 +346,7 @@ function handleKey(e: KeyboardEvent) {
 
     if (binding) {
         consume(e);
-        if (binding.in === "messages" && panes.current() !== "messages") return;
-        // visual mode only moves; acting on the selection is y and Ctrl-d
-        if (cursor.visual() && binding.group !== "Moving") return;
-        // bindings meant to start typing (i, a, r) keep the focus they give the message box
-        keepNormalUntil = binding.insert ? 0 : Date.now() + 1500;
-        try {
-            binding.run();
-        } catch (err) {
-            logger.error(`${binding.keys} failed`, err);
-        }
+        runBinding(binding);
     } else if (wasPending || settings.store.swallowUnmapped && key.length === 1) {
         // a typo inside a sequence, or an unmapped letter: drop it rather than have Discord start a message with it
         consume(e);
@@ -384,6 +391,8 @@ function keyboardModeOff() {
 }
 
 function onMouseDown(e: MouseEvent) {
+    // a click in the message box means to type: only the focus Discord gives it by itself is undone
+    if (isComposer(e.target as Element)) keepNormalUntil = 0;
     cursor.onClick(e);
     panes.onClick(e);
     schedule();

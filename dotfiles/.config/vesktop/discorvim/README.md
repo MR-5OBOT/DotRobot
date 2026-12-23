@@ -95,9 +95,10 @@ between buttons, with focus outlines) is always switched off: Tab cycles DiscorV
 
 ## How it works
 
-No patches to Discord's code: DiscorVim listens for keys before Discord does, and calls Discord's own keybind actions
-and message helpers (found by what they do, so a Discord update breaks one action at a time, with a toast, rather
-than the plugin). The message cursor and highlights are data attributes on Discord's elements.
+Only the name colors patch Discord's code (two patches, from Vencord's IrcColors). For the rest, DiscorVim listens for
+keys before Discord does, and calls Discord's own keybind actions and message helpers (found by what they do, so a
+Discord update breaks one action at a time, with a toast, rather than the plugin). The message cursor and highlights
+are data attributes on Discord's elements.
 
 ## License
 
