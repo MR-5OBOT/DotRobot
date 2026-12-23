@@ -6,8 +6,8 @@ import Quickshell.Services.Mpris
 import Quickshell.Io
 
 /**
- * The one now-playing source the pill views read: Home's now-playing card, the source
- * switcher and the OSD. Selection is by player object so the
+ * The one now-playing source the pill views read: Home's now-playing card and the source
+ * switcher. Selection is by player object so the
  * pick survives metadata churn and falls away when that player's process dies.
  * `active` is the player you last picked by hand, else the one auto-tracked by
  * playback, which holds against a background tab that autoplays.
@@ -103,27 +103,12 @@ Singleton {
             required property var modelData
             readonly property bool real: modelData && !Players.isProxy(modelData)
             readonly property bool playing: real ? modelData.isPlaying : false
-            readonly property string title: real && modelData.trackTitle ? modelData.trackTitle : ""
 
             onPlayingChanged: {
                 if (!Players.ready)
                     return;
-                if (playing) {
-                    if (!Players.isIdle(modelData) && !Players.otherPlaying(modelData))
-                        Players.preferred = modelData;
-                    Players.announce(modelData);
-                } else if (modelData === Players.active) {
-                    Players.announce(modelData);
-                }
-            }
-            /**
-             * Browser DRM players (Netflix in Brave) often land their title while
-             * isPlaying still reads false and never cleanly toggle it, so the
-             * active player announces on any real title, not only mid-playback.
-             */
-            onTitleChanged: {
-                if (Players.ready && title.length > 0 && (playing || modelData === Players.active))
-                    Players.announce(modelData);
+                if (playing && !Players.isIdle(modelData) && !Players.otherPlaying(modelData))
+                    Players.preferred = modelData;
             }
         }
     }
@@ -148,13 +133,6 @@ Singleton {
         return p ? ((p.dbusName || "") + "|" + (p.trackTitle || "") + "|" + artUrlFor(p)) : "";
     }
     readonly property string trackKey: has ? keyFor(active) : ""
-
-    /**
-     * Fired when a player starts, pauses or changes track in a way worth a flash.
-     * The OSD listens and announces that player, even one that is not the active
-     * surface source, so starting a video over your music still tells you.
-     */
-    signal announce(var player)
 
     function urlOf(p) {
         return (p && p.metadata) ? (p.metadata["xesam:url"] || "") : "";

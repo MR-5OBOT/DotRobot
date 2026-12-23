@@ -134,7 +134,7 @@ Item {
 
     /**
      * True when a transient overlay owns the pill: an OSD flash (workspace,
-     * volume, track, brightness, battery) or a notification toast. These pop the pill open without the cursor ever
+     * volume, brightness, battery) or a notification toast. These pop the pill open without the cursor ever
      * getting involved, so the pill must let them finish and then retract on
      * its own — transients hold the pill up, but they leave no latch behind.
      */
