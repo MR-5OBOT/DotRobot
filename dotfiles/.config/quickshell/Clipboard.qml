@@ -66,6 +66,7 @@ PanelWindow {
             query = "";
             sel = 0;
             input.text = "";
+            list.positionViewAtBeginning();
             lister.running = true;
         }
     }
@@ -178,7 +179,7 @@ PanelWindow {
                         font.pixelSize: 14
                         color: Theme.dim
                     }
-                    onTextChanged: { win.query = text; win.sel = 0; }
+                    onTextChanged: { win.query = text; win.sel = 0; list.positionViewAtBeginning(); }
                     Keys.onEscapePressed: win.open = false
                     Keys.onReturnPressed: win.copy()
                     Keys.onEnterPressed: win.copy()
@@ -247,7 +248,13 @@ PanelWindow {
                     Layout.preferredWidth: 300
                     Layout.fillHeight: true
                     clip: true
-                    model: win.matches
+                    // diffed by id so a delete removes one row and keeps the scroll position
+                    model: ScriptModel {
+                        values: win.matches
+                        objectProp: "id"
+                        // the view moves its own currentIndex as rows come and go
+                        onValuesChanged: list.currentIndex = Qt.binding(() => win.sel)
+                    }
                     currentIndex: win.sel
                     ScrollBar.vertical: ScrollBar {}
 
