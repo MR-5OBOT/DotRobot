@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// Everything vimcord needs from Discord's own code, found by what it does rather than by patching it. If Discord
+// Everything DiscorVim needs from Discord's own code, found by what it does rather than by patching it. If Discord
 // renames something, only the action using it stops working (with a toast), not the whole plugin.
 
 import { Logger } from "@utils/Logger";
@@ -12,7 +12,7 @@ import { Channel, Message } from "@vencord/discord-types";
 import { filters, findByCodeLazy, findByPropsLazy, findLazy, findStoreLazy, mapMangledModuleLazy } from "@webpack";
 import { ChannelStore, ComponentDispatch, FluxDispatcher, MediaEngineStore, MessageStore, SelectedChannelStore, showToast } from "@webpack/common";
 
-export const logger = new Logger("VimCord");
+export const logger = new Logger("DiscorVim");
 
 // Discord's keybind table: { SERVER_NEXT: { binds: ["mod+alt+down", ...], action(event, combo) }, ... }
 // Two tables match the first three; only the full one also has search, pins, inbox and upload.
@@ -53,7 +53,7 @@ const fakeEvent = (shiftKey = false) => ({
 });
 
 export function toast(text: string, critical = false) {
-    showToast({ text: `vimcord: ${text}`, ...(critical && { variant: "critical" }) } as any);
+    showToast({ text: `DiscorVim: ${text}`, ...(critical && { variant: "critical" }) } as any);
 }
 
 function unavailable(what: string, err: unknown) {
@@ -136,7 +136,7 @@ export function hasMoreAfter(channelId = SelectedChannelStore.getChannelId()) {
 
 // voice: mute and deafen are Discord's keybind actions; the rest its voice/media functions
 
-export const isStreaming = () => ApplicationStreamingStore.getCurrentUserActiveStream() != null;
+const isStreaming = () => ApplicationStreamingStore.getCurrentUserActiveStream() != null;
 
 export function toggleStream() {
     try {

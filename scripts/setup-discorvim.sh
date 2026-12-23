@@ -3,11 +3,11 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-# Vim keys in Vesktop: Vencord built from source with the vimcord userplugin,
+# Vim keys in Vesktop: Vencord built from source with the DiscorVim userplugin,
 # because Vencord only runs plugins compiled into it. Re-run after editing
-# dotfiles/.config/vesktop/vimcord, or to update Vencord.
+# dotfiles/.config/vesktop/discorvim, or to update Vencord.
 # Vencord follows upstream, since an old build breaks when Discord updates.
-# vimcord is our own copy (from github.com/RyanAHayden/vimcord at 6c4f10b): a
+# DiscorVim is our own copy of vimcord (github.com/RyanAHayden/vimcord at 6c4f10b): a
 # plugin can reach the Discord login token, so upstream changes come in only
 # after reading them.
 VENCORD_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/vencord"
@@ -25,10 +25,10 @@ main() {
 
   # A copy, not a link: the build follows links back to this repo, where
   # Vencord's @api/@utils import paths don't resolve.
-  local plugin="${VENCORD_DIR}/src/userplugins/vimcord"
+  local plugin="${VENCORD_DIR}/src/userplugins/discorvim"
   rm -rf -- "${plugin}"
   mkdir -p "${plugin%/*}"
-  cp -r "${DOTFILES_DIR}/.config/vesktop/vimcord" "${plugin}"
+  cp -r "${DOTFILES_DIR}/.config/vesktop/discorvim" "${plugin}"
 
   cd "${VENCORD_DIR}"
   # Vencord pins its pnpm version in package.json; npx runs that one, no global pnpm needed.
@@ -36,7 +36,7 @@ main() {
   pnpm="$(node -p 'require("./package.json").packageManager')"
   npx -y "${pnpm}" install --frozen-lockfile
   npx -y "${pnpm}" build
-  grep -q VimCord dist/vencordDesktopRenderer.js || die "vimcord is missing from the Vencord build"
+  grep -q DiscorVim dist/vencordDesktopRenderer.js || die "DiscorVim is missing from the Vencord build"
 
   local dist="${VENCORD_DIR}/dist"
   if [[ $(node -p 'try { require(process.argv[1]).vencordDir } catch { "" }' "${STATE_FILE}") == "${dist}" ]]; then
@@ -58,7 +58,7 @@ main() {
   fi
   # Vencord's settings.json isn't in the repo (plugins can keep tokens there), so these are clicked once by hand
   log "Once, in Discord: Settings > Themes: turn on mr5obot-theme.css"
-  log "Settings > Plugins: turn on VimCord, then in its settings: Hide servers on, Hide header off."
+  log "Settings > Plugins: turn on DiscorVim, then in its settings: Hide servers on, Hide header off."
   log "Press ? in Discord for its keys"
 }
 

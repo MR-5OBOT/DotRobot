@@ -17,8 +17,8 @@ import { LayerStore, toggleMembers } from "./discord";
 export type PaneId = "servers" | "channels" | "messages" | "members";
 export const order: PaneId[] = ["servers", "channels", "messages", "members"];
 
-const ITEM = "data-vimcord-item";
-const FOCUS = "data-vimcord-pane";
+const ITEM = "data-discorvim-item";
+const FOCUS = "data-discorvim-pane";
 
 interface ListPane {
     container(): HTMLElement | null;
@@ -105,7 +105,7 @@ export function highlightedUser(): string | undefined {
 let focused: PaneId = "messages";
 const highlighted: Partial<Record<PaneId, string>> = {};
 
-// what's hidden: by the settings (Space e / Space s), by zoom (only the chat), and by a narrow window (channels and
+// what's hidden: by the settings (Space e / Space u s), by zoom (only the chat), and by a narrow window (channels and
 // members, so the chat gets the room). A focused pane always shows ("peeks").
 let hidden = { servers: false, channels: false };
 let zoomed = false;
@@ -117,17 +117,15 @@ let onChange = () => { };
 
 export const current = () => focused;
 
-/** keeps the member list's box marked as Discord re-renders it, and the highlight on the Friends page (called with
+/** keeps the DM profile's box marked as Discord re-renders it, and the highlight on the Friends page (called with
  * the rest of the mode display) */
 export function tick() {
-    markMembersBox();
     profileBox();
     if (focused !== "messages" || !onFriends()) return;
     const first = friends.items()[0];
     if (!highlighted.messages?.startsWith("people-list___") && first) highlighted.messages = keyOf(first);
     if (highlighted.messages && !document.querySelector(`[${ITEM}]`)) paint();
 }
-export const isZoomed = () => zoomed;
 export const setOnChange = (fn: () => void) => void (onChange = fn);
 
 /** Discord's member list is on for this channel (it may still be hidden by zoom or a narrow window) */
@@ -161,41 +159,33 @@ function hides(p: Exclude<PaneId, "messages">) {
 
 function applyClasses() {
     const c = document.body.classList;
-    c.toggle("vimcord-hide-servers", hides("servers"));
-    c.toggle("vimcord-hide-channels", hides("channels"));
-    c.toggle("vimcord-hide-members", hides("members"));
-    c.toggle("vimcord-zoom", zoomed);
-    c.toggle("vimcord-list-focused", focused !== "messages");
+    c.toggle("discorvim-hide-servers", hides("servers"));
+    c.toggle("discorvim-hide-channels", hides("channels"));
+    c.toggle("discorvim-hide-members", hides("members"));
+    c.toggle("discorvim-list-focused", focused !== "messages");
     onChange();
 }
 
-// marks the member list's box for the look's "[4] members" label (CSS can only find it with a slow :has())
-function markMembersBox() {
-    const box = document.querySelector('[class*="membersWrap_"]')?.parentElement;
-    if (box && !box.hasAttribute("data-vimcord-members-box")) box.setAttribute("data-vimcord-members-box", "");
-    return box;
-}
-
-// marks the DM profile sidebar's box, pane 4 in a DM, for hiding and its label (the class is on the profile inside it)
+// marks the DM profile sidebar's box, pane 4 in a DM, for hiding (the class is on the profile inside it)
 function profileBox() {
     const profile = document.querySelector<HTMLElement>(".user-profile-sidebar");
     const box = profile?.closest<HTMLElement>("aside") ?? profile;
-    if (box && !box.hasAttribute("data-vimcord-profile")) box.setAttribute("data-vimcord-profile", "");
+    if (box && !box.hasAttribute("data-discorvim-profile")) box.setAttribute("data-discorvim-profile", "");
     return box ?? null;
 }
 
-/** the element that scrolls inside el (or el itself) */
-export const scrollable = (el: HTMLElement | null) => el && [el, ...el.querySelectorAll<HTMLElement>("*")]
-    .find(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+/** everything that scrolls inside el (el itself included) */
+export const scrollables = (el: HTMLElement) => [el, ...el.querySelectorAll<HTMLElement>("*")]
+    .filter(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+
+/** the first of them */
+export const scrollable = (el: HTMLElement | null) => el && scrollables(el)[0];
 
 function paint() {
-    for (const el of document.querySelectorAll(`[${ITEM}], [${FOCUS}], [data-vimcord-pane-label]`)) {
+    for (const el of document.querySelectorAll(`[${ITEM}], [${FOCUS}]`)) {
         el.removeAttribute(ITEM);
         el.removeAttribute(FOCUS);
-        el.removeAttribute("data-vimcord-pane-label");
     }
-    const box = markMembersBox();
-    if (focused === "members") box?.setAttribute("data-vimcord-pane-label", "");
     const pane = activeList();
     if (!pane) return;
     if (focused !== "messages") pane.container()?.setAttribute(FOCUS, "");
@@ -375,11 +365,6 @@ export function onMouseMove(e: MouseEvent) {
         }
     } else return;
     applyClasses();
-}
-
-export function reset() {
-    if (focused !== "messages") focus("messages");
-    paint();
 }
 
 export function clear() {

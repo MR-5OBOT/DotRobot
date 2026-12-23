@@ -7,7 +7,7 @@
 import { visual } from "./cursor";
 import { LayerStore } from "./discord";
 
-/** NORMAL: vimcord has the keyboard. VISUAL: selecting messages. INSERT: typing in a text box. POPUP: a modal, menu
+/** NORMAL: DiscorVim has the keyboard. VISUAL: selecting messages. INSERT: typing in a text box. POPUP: a modal, menu
  * or settings has it. */
 export type Mode = "NORMAL" | "VISUAL" | "INSERT" | "POPUP" | "SWITCHER";
 

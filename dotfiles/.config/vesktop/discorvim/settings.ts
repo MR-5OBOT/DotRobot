@@ -8,29 +8,24 @@ import { definePluginSettings } from "@api/Settings";
 import { OptionType, PluginNative } from "@utils/types";
 
 import * as cursor from "./cursor";
-import { logger } from "./discord";
 import * as panes from "./panes";
 
-export const Native = VencordNative.pluginHelpers.VimCord as PluginNative<typeof import("./native")>;
+export const Native = VencordNative.pluginHelpers.DiscorVim as PluginNative<typeof import("./native")>;
 
 function applyHidden() {
     panes.setHidden({ servers: settings.store.hideServers, channels: settings.store.hideChannels });
-    document.body.classList.toggle("vimcord-hide-header", settings.store.hideHeader);
+    document.body.classList.toggle("discorvim-hide-header", settings.store.hideHeader);
 }
 
-/** hides or shows the window's own buttons: macOS's traffic lights natively, Windows/Linux's (Discord's) with CSS */
+/** hides or shows the window's own buttons */
 export function windowButtons(visible: boolean) {
-    document.body.classList.toggle("vimcord-hide-winbuttons", !visible);
-    if (navigator.platform.startsWith("Mac")) Native.setWindowButtons(visible).catch(e => logger.error("window buttons", e));
+    document.body.classList.toggle("discorvim-hide-winbuttons", !visible);
 }
 
 export function onResize() {
     const w = settings.store.autoHideWidth;
     panes.setNarrow(w > 0 && window.innerWidth < w);
 }
-
-let onSettingsChange = () => { };
-export const setOnSettingsChange = (fn: () => void) => void (onSettingsChange = fn);
 
 export const settings = definePluginSettings({
     hideChannels: {
@@ -53,7 +48,7 @@ export const settings = definePluginSettings({
     },
     hideWindowButtons: {
         type: OptionType.BOOLEAN,
-        description: "Hide the window's close/minimize/maximize buttons (macOS traffic lights too); close with the keyboard instead",
+        description: "Hide the window's close/minimize/maximize buttons; close with the keyboard instead",
         default: true,
         onChange: (v: boolean) => windowButtons(!v),
     },
@@ -62,18 +57,6 @@ export const settings = definePluginSettings({
         description: "Hide the channel and member lists while the window is narrower than this many pixels, so the chat gets the room (2 and 4 still show them). 0 turns it off",
         default: 1000,
         onChange: () => onResize(),
-    },
-    statusBar: {
-        type: OptionType.BOOLEAN,
-        description: "Show the bottom bar with the mode (NORMAL / INSERT), focused pane and keys typed so far",
-        default: true,
-        onChange: () => onSettingsChange(),
-    },
-    statusBarHints: {
-        type: OptionType.BOOLEAN,
-        description: "Show hints for what you can press in the bottom bar",
-        default: true,
-        onChange: () => onSettingsChange(),
     },
     scrollOff: {
         type: OptionType.NUMBER,
@@ -90,11 +73,6 @@ export const settings = definePluginSettings({
         type: OptionType.BOOLEAN,
         description: "Ignore unmapped letters when not typing, instead of Discord starting a message with them. Press i to type",
         default: true,
-    },
-    discordKeyboardMode: {
-        type: OptionType.BOOLEAN,
-        description: "Let Discord's keyboard mode stay on (Tab hopping between buttons, with focus outlines). Off: Tab cycles vimcord's panes, and the outlines stay away",
-        default: false,
     },
     escapeLeavesInput: {
         type: OptionType.BOOLEAN,

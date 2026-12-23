@@ -20,8 +20,8 @@ export interface Binding {
     keys: string;
     desc: string;
     group: string;
-    /** only does something with this kind of pane focused: the messages, or a list (servers, channels, members) */
-    in?: "messages" | "lists";
+    /** only does something with the messages focused */
+    in?: "messages";
     /** puts you in the message box to type */
     insert?: boolean;
     run(): void;
@@ -135,13 +135,7 @@ export function deleteSelection() {
 
 /** / after a prefix (or in the help sheet): fuzzy-find a binding by what it does, and run it */
 export function searchKeys(prefix: string) {
-    const seen = new Set<string>();
-    const items = bindings.filter(b => b.keys.startsWith(prefix) && b.keys !== prefix).filter(b => {
-        // one entry per action: the shortest keys for it
-        if (seen.has(b.desc)) return false;
-        seen.add(b.desc);
-        return true;
-    }).map(b => ({
+    const items = bindings.filter(b => b.keys.startsWith(prefix) && b.keys !== prefix).map(b => ({
         label: b.desc,
         hint: b.keys.replaceAll("<Space>", "␣ ").replace(/<C-(.)>/g, "Ctrl-$1").replaceAll("<CR>", "Enter")
             .replaceAll("<S-Tab>", "Shift-Tab").replaceAll("<Tab>", "Tab"),
@@ -179,8 +173,6 @@ export const bindings: Binding[] = [
     { keys: "<CR>", group: "Panes", desc: "Open, play or link", run: () => panes.inList() ? panes.open() : openOrPlay() },
     { keys: "<Space>e", group: "Layout", desc: "Toggle channels", run: () => toggle("hideChannels") },
     { keys: "<Space>m", group: "Layout", desc: "Toggle members", run: toggleMembers },
-    { keys: "<Space>ue", group: "Layout", desc: "Toggle channels", run: () => toggle("hideChannels") },
-    { keys: "<Space>um", group: "Layout", desc: "Toggle members", run: toggleMembers },
     { keys: "<Space>us", group: "Layout", desc: "Toggle servers", run: () => toggle("hideServers") },
     { keys: "<Space>uh", group: "Layout", desc: "Toggle header", run: () => toggle("hideHeader") },
     { keys: "<Space>z", group: "Layout", desc: "Zoom the chat", run: panes.toggleZoom },
@@ -238,7 +230,6 @@ export const bindings: Binding[] = [
     { keys: "J", group: "Going places", desc: "Next channel / server", run: () => nextOpen("NEXT") },
     { keys: "K", group: "Going places", desc: "Previous channel / server", run: () => nextOpen("PREV") },
     { keys: "gi", group: "Going places", desc: "First unread", run: () => keybind("JUMP_TO_FIRST_UNREAD") },
-    { keys: "<Space>ur", group: "Going places", desc: "First unread", run: () => keybind("JUMP_TO_FIRST_UNREAD") },
     { keys: "<Space><Space>", group: "Going places", desc: "Quick switcher", run: () => keybind("QUICKSWITCHER_SHOW") },
     { keys: "/", group: "Going places", desc: "Search focused pane", run: search },
     { keys: "<Space>sg", group: "Going places", desc: "Search everywhere", run: () => keybind("FOCUS_SEARCH", "mod+shift+f") },

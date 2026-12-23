@@ -98,7 +98,7 @@ function match(text: string, q: string): { score: number; at: number[]; } | null
 }
 
 function label(text: string, at: number[]) {
-    const span = Object.assign(document.createElement("span"), { className: "vimcord-picker-label" });
+    const span = Object.assign(document.createElement("span"), { className: "discorvim-picker-label" });
     let plain = "";
     const flush = () => { if (plain) span.append(plain); plain = ""; };
     [...text].forEach((ch, i) => {
@@ -124,11 +124,11 @@ function render() {
     counter.textContent = searchMessages ? (searchTotal ? `${searchPage * 25 + 1}–${searchPage * 25 + shown.length} / ~${searchTotal} · ${searchPage === 399 ? "refine search" : "PgUp/PgDn"}` : "") : `${shown.length}/${items.length}`;
     list.replaceChildren(...shown.slice(0, 50).map((it, i) => {
         const row = document.createElement("div");
-        row.className = "vimcord-picker-row";
+        row.className = "discorvim-picker-row";
         if (i === sel) row.dataset.selected = "";
         if (it.unread) row.dataset.unread = "";
-        row.append(Object.assign(document.createElement("span"), { className: "vimcord-picker-num", textContent: `${i + 1}.` }), label(it.label, matches.get(it) ?? []));
-        if (it.hint) row.append(Object.assign(document.createElement("span"), { className: "vimcord-picker-hint", textContent: it.hint }));
+        row.append(Object.assign(document.createElement("span"), { className: "discorvim-picker-num", textContent: `${i + 1}.` }), label(it.label, matches.get(it) ?? []));
+        if (it.hint) row.append(Object.assign(document.createElement("span"), { className: "discorvim-picker-hint", textContent: it.hint }));
         row.addEventListener("mousedown", e => {
             e.preventDefault();
             sel = i;
@@ -136,7 +136,7 @@ function render() {
         });
         return row;
     }));
-    if (!shown.length) list.append(Object.assign(document.createElement("div"), { className: "vimcord-picker-empty", textContent: searchMessages ? searchStatus : "no matches" }));
+    if (!shown.length) list.append(Object.assign(document.createElement("div"), { className: "discorvim-picker-empty", textContent: searchMessages ? searchStatus : "no matches" }));
     list.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
 }
 
@@ -210,15 +210,15 @@ export function openList(title: string, list_: Item[], then: () => void) {
     items = list_;
     afterSelect = then;
     sel = 0;
-    root = document.body.appendChild(Object.assign(document.createElement("div"), { className: "vimcord-picker" }));
+    root = document.body.appendChild(Object.assign(document.createElement("div"), { className: "discorvim-picker" }));
     // a fieldset, so the title sits in the top border like nvim's floating windows
-    const box = root.appendChild(Object.assign(document.createElement("fieldset"), { className: "vimcord-float vimcord-picker-box" }));
+    const box = root.appendChild(Object.assign(document.createElement("fieldset"), { className: "discorvim-float discorvim-picker-box" }));
     box.append(Object.assign(document.createElement("legend"), { textContent: ` ${title} ` }));
-    const prompt = box.appendChild(Object.assign(document.createElement("div"), { className: "vimcord-picker-prompt" }));
-    prompt.append(Object.assign(document.createElement("span"), { className: "vimcord-picker-icon", textContent: "❯" }));
-    input = prompt.appendChild(Object.assign(document.createElement("input"), { className: "vimcord-picker-input", spellcheck: false }));
-    counter = prompt.appendChild(Object.assign(document.createElement("span"), { className: "vimcord-picker-count" }));
-    list = box.appendChild(Object.assign(document.createElement("div"), { className: "vimcord-picker-list" }));
+    const prompt = box.appendChild(Object.assign(document.createElement("div"), { className: "discorvim-picker-prompt" }));
+    prompt.append(Object.assign(document.createElement("span"), { className: "discorvim-picker-icon", textContent: "❯" }));
+    input = prompt.appendChild(Object.assign(document.createElement("input"), { className: "discorvim-picker-input", spellcheck: false }));
+    counter = prompt.appendChild(Object.assign(document.createElement("span"), { className: "discorvim-picker-count" }));
+    list = box.appendChild(Object.assign(document.createElement("div"), { className: "discorvim-picker-list" }));
     input.addEventListener("input", () => { sel = 0; render(); });
     input.addEventListener("blur", () => setTimeout(() => { if (root && document.activeElement !== input) close(); }));
     root.addEventListener("mousedown", e => { if (e.target === root) close(); });

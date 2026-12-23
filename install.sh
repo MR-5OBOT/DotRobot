@@ -33,7 +33,7 @@ EOF
   run_step "Install desktop packages" "scripts/install-packages.sh" desktop
   run_step "Install paru (AUR helper)" "scripts/setup-aur-helper.sh"
   run_step "Install AUR packages" "scripts/install-packages.sh" aur
-  run_step "Build Vencord with vimcord (vim keys in Vesktop)" "scripts/setup-vesktop-vim.sh"
+  run_step "Build Vencord with DiscorVim (vim keys in Vesktop)" "scripts/setup-discorvim.sh"
   run_step "Link dotfiles into \$HOME" "scripts/link-dotfiles.sh"
   run_step "Install Claude Code and Codex plugins" "scripts/setup-claude.sh" --plugins-only
   run_step "Enable system services" "scripts/enable-services.sh"

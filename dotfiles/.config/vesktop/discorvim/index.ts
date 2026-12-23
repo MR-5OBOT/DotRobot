@@ -5,7 +5,7 @@
  */
 
 import definePlugin from "@utils/types";
-import { AccessibilityStore, FluxDispatcher, PendingReplyStore, SelectedChannelStore } from "@webpack/common";
+import { AccessibilityStore, FluxDispatcher, PendingReplyStore, React, SelectedChannelStore } from "@webpack/common";
 
 import * as cursor from "./cursor";
 import { clearComposer, keybind, logger } from "./discord";
@@ -15,15 +15,14 @@ import { isEditable, mode, somethingOpen } from "./mode";
 import { listNameColor, messageNameColor, patches } from "./names";
 import * as panes from "./panes";
 import * as picker from "./picker";
-import { applyHidden, onResize, setOnSettingsChange, settings, windowButtons } from "./settings";
-import * as statusbar from "./statusbar";
+import { applyHidden, onResize, settings, windowButtons } from "./settings";
 import managedStyle from "./style.css?managed";
 
 let pending = "";
 let whichKeyTimer: ReturnType<typeof setTimeout> | undefined;
 let frame = 0;
 let interval: ReturnType<typeof setInterval> | undefined;
-// Discord focuses the message box whenever a channel opens; after a vimcord key opened it, that would throw you into
+// Discord focuses the message box whenever a channel opens; after a DiscorVim key opened it, that would throw you into
 // insert mode, so for a moment afterwards that focus is undone
 let keepNormalUntil = 0;
 
@@ -33,21 +32,18 @@ function reset() {
     hideWhichKey();
 }
 
-// Brings everything that shows the mode up to date: the bottom bar, the faint-while-typing cursor, and the message
+// Brings everything that shows the mode up to date: the faint-while-typing cursor, and the message
 // cursor itself, which is always on screen in normal mode (like vim's) so it's clear where j/k and r will act.
 function update() {
     frame = 0;
     const m = mode();
     const c = document.body.classList;
-    c.toggle("vimcord-insert", m === "INSERT");
-    c.toggle("vimcord-visual", m === "VISUAL");
-    c.toggle("vimcord-has-bar", settings.store.statusBar);
+    c.toggle("discorvim-insert", m === "INSERT");
+    c.toggle("discorvim-visual", m === "VISUAL");
     if ((m === "NORMAL" || m === "VISUAL") && panes.current() === "messages") cursor.place();
     panes.tick();
     // left on while a popup was open: off once it's closed
     keyboardModeOff();
-    if (settings.store.statusBar) statusbar.render(m, panes.current(), pending, settings.store.statusBarHints);
-    else statusbar.remove();
 }
 
 const schedule = () => void (frame ||= requestAnimationFrame(update));
@@ -64,14 +60,9 @@ function quickSwitcher() {
 function sendKey(target: HTMLElement, key: string, keyCode: number) {
     const ev = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true });
     for (const prop of ["keyCode", "which"]) Object.defineProperty(ev, prop, { get: () => keyCode });
-    (ev as any).vimcord = true;
+    (ev as any).discorvim = true;
     target.dispatchEvent(ev);
 }
-
-export const switcherNav = () => {
-    const qs = quickSwitcher();
-    return qs != null && document.activeElement !== qs;
-};
 
 function onSwitcherKey(e: KeyboardEvent, qs: HTMLInputElement) {
     const typing = document.activeElement === qs;
@@ -99,7 +90,7 @@ function onMenuKey(e: KeyboardEvent, menu: HTMLElement) {
     sendKey(active && menu.contains(active) ? active : menu, ...arrow);
 }
 
-const PROFILE_ITEM = "data-vimcord-profile-item";
+const PROFILE_ITEM = "data-discorvim-profile-item";
 
 // what j/k/h/l move between in a profile: anything Tab would reach (buttons, links, tabs, mutual servers...),
 // except text boxes (i goes there)
@@ -147,7 +138,7 @@ function acrossSplit(items: HTMLElement[], from: HTMLElement, root: HTMLElement,
 const profileDirs: Record<string, "up" | "down" | "left" | "right"> = { j: "down", k: "up", h: "left", l: "right" };
 
 // an open profile (popout or modal): j/k/h/l move between its buttons, links, tabs and servers by where they are on
-// screen, Ctrl-h/l jump across its split, and Enter clicks; Ctrl-d/u scroll, H/L its tabs, i its message box, q closes. The item gets real
+// screen, Ctrl-h/l jump across its split, and Enter clicks; d/u scroll, H/L its tabs, i its message box, q closes. The item gets real
 // focus, so Discord draws its focus ring, and Tab carries on from it.
 function onProfileKey(e: KeyboardEvent, profile: HTMLElement) {
     const k = keyName(e);
@@ -170,7 +161,7 @@ function onProfileKey(e: KeyboardEvent, profile: HTMLElement) {
         return;
     }
     if (k === "<CR>" && current) return consume(e), current.click();
-    const scroll = { "<C-d>": 300, "<C-u>": -300 }[k ?? ""];
+    const scroll = { d: 300, u: -300 }[k ?? ""];
     if (scroll) return consume(e), panes.scrollable(profile)?.scrollBy({ top: scroll });
     if (k === "H" || k === "L") {
         consume(e);
@@ -186,6 +177,15 @@ function onProfileKey(e: KeyboardEvent, profile: HTMLElement) {
     }
 }
 
+// any other popup: j/k and d/u scroll the top one, every other key is Discord's. Its widest scroller is the
+// content; a sidebar can come before it.
+function onPopupKey(e: KeyboardEvent) {
+    const top = { j: 40, k: -40, d: 300, u: -300 }[keyName(e) ?? ""];
+    const popup = top && [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].at(-1);
+    const box = popup && panes.scrollables(popup).sort((a, b) => b.clientWidth - a.clientWidth)[0];
+    if (box) consume(e), box.scrollBy({ top });
+}
+
 const isComposer = (el: Element) => !!el.closest('[class*="channelTextArea"]') && !el.closest('li[id^="chat-messages-"]');
 
 function onFocusIn(e: FocusEvent) {
@@ -199,11 +199,11 @@ function updateWhichKey() {
     const delay = settings.store.whichKeyDelay;
     if (delay < 0) return;
     // like which-key: typing the whole sequence quickly never flashes the popup
-    if (document.querySelector(".vimcord-whichkey")) showWhichKey(pending);
+    if (document.querySelector(".discorvim-whichkey")) showWhichKey(pending);
     else whichKeyTimer = setTimeout(() => showWhichKey(pending), delay);
 }
 
-/** the key in vim notation, or null for keys vimcord never touches (Cmd/Alt combos, Tab, arrows, F-keys...) */
+/** the key in vim notation, or null for keys DiscorVim never touches (Cmd/Alt combos, Tab, arrows, F-keys...) */
 function keyName(e: KeyboardEvent): string | null {
     if (e.metaKey || e.altKey) return null;
     const k = e.key;
@@ -228,11 +228,13 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 function handleKey(e: KeyboardEvent) {
-    if ((e as any).vimcord) return;
+    if ((e as any).discorvim) return;
     const qs = quickSwitcher();
     if (qs) return onSwitcherKey(e, qs);
 
-    if (e.isComposing || e.repeat && !/^[jk]$|^<C-[du]>$/.test(keyName(e) ?? "")) {
+    // only scrolling repeats while held: d/u in a popup, but Ctrl-d/u in the chat, where d and u act on messages
+    const held = () => helpOpen() || somethingOpen() ? /^[jkdu]$/ : /^[jk]$|^<C-[du]>$/;
+    if (e.isComposing || e.repeat && !held().test(keyName(e) ?? "")) {
         if (helpOpen() || pending) consume(e);
         return;
     }
@@ -253,8 +255,8 @@ function handleKey(e: KeyboardEvent) {
         }
         else if (k === "j") scrollHelp(40);
         else if (k === "k") scrollHelp(-40);
-        else if (k === "<C-d>") scrollHelp(300);
-        else if (k === "<C-u>") scrollHelp(-300);
+        else if (k === "d") scrollHelp(300);
+        else if (k === "u") scrollHelp(-300);
         return;
     }
 
@@ -271,12 +273,10 @@ function handleKey(e: KeyboardEvent) {
     // the whole dialog it's in: parts of the profile (mutual servers, friends) sit beside the profile itself
     const profile = document.querySelector<HTMLElement>(".user-profile-popout, .user-profile-modal, .user-profile-modal-v2");
     if (profile) return reset(), onProfileKey(e, profile.closest<HTMLElement>('[role="dialog"]') ?? profile);
-    if (somethingOpen()) return reset();
+    if (somethingOpen()) return reset(), onPopupKey(e);
 
     const key = keyName(e);
     if (key == null) return;
-    // with Discord's keyboard mode allowed, Tab is Discord's (hopping between buttons)
-    if ((key === "<Tab>" || key === "<S-Tab>") && settings.store.discordKeyboardMode) return;
 
     // Esc always stays in normal mode (Discord's would jump to the message box from a focused message). Each press
     // backs out of one thing: keys typed so far, visual mode, a list pane, a pending reply, then marks the channel read
@@ -326,7 +326,7 @@ function handleKey(e: KeyboardEvent) {
 
     if (binding) {
         consume(e);
-        if (binding.in === "messages" && panes.current() !== "messages" || binding.in === "lists" && !panes.inList()) return;
+        if (binding.in === "messages" && panes.current() !== "messages") return;
         // visual mode only moves; acting on the selection is y and d
         if (cursor.visual() && binding.group !== "Moving") return;
         // bindings meant to start typing (i, a, r) keep the focus they give the message box
@@ -367,7 +367,7 @@ function onInsertKey(e: KeyboardEvent, target: HTMLElement) {
     const down = e.key === "n" || e.key === "j";
     const up = e.key === "p" || e.key === "k";
     if (!down && !up) return;
-    // only with suggestions showing: otherwise these are macOS's own Ctrl-n/p/k text editing keys
+    // only with suggestions showing: otherwise these keys stay Discord's
     if (!suggestionsOpen(target)) return;
     consume(e);
     const key = down ? "ArrowDown" : "ArrowUp";
@@ -379,7 +379,7 @@ function onInsertKey(e: KeyboardEvent, target: HTMLElement) {
 
 // with nothing open; in a popup, Tab between its buttons (with Discord's focus outline) is how you get around it
 function keyboardModeOff() {
-    if (settings.store.discordKeyboardMode || somethingOpen()) return;
+    if (somethingOpen()) return;
     if (AccessibilityStore.keyboardModeEnabled) FluxDispatcher.dispatch({ type: "ACCESSIBILITY_KEYBOARD_MODE_DISABLE" });
 }
 
@@ -395,11 +395,14 @@ function onWindowResize() {
 }
 
 export default definePlugin({
-    name: "VimCord",
+    name: "DiscorVim",
     description: "Vim-style keyboard navigation: lazygit-style panes (1-4), a message cursor (j/k, gg/G, Ctrl-d/u), message actions (r, e, dd, yy, +), hideable channel/server/member lists, a Space leader and which-key hints. Press ? for every binding.",
     authors: [{ name: "RyanAHayden", id: 265609899709300736n }],
-    tags: ["Shortcuts", "Chat"],
     settings,
+    // marks this plugin's settings window, so style.css can hide its Authors block and no other plugin's
+    settingsAboutComponent: () => React.createElement("span", {
+        ref: (el: HTMLElement | null) => el?.closest(".vc-settings-modal-content")?.classList.add("discorvim-settings"),
+    }),
     managedStyle,
     patches,
     messageNameColor,
@@ -410,7 +413,6 @@ export default definePlugin({
         windowButtons(!settings.store.hideWindowButtons);
         keyboardModeOff();
         panes.setOnChange(schedule);
-        setOnSettingsChange(schedule);
         applyHidden();
         onResize();
         window.addEventListener("keydown", onKeyDown, true);
@@ -419,7 +421,7 @@ export default definePlugin({
         document.addEventListener("focusin", onFocusIn, true);
         document.addEventListener("focusout", schedule, true);
         window.addEventListener("resize", onWindowResize);
-        // popups closing and messages loading don't send anything vimcord listens to: catch up on those
+        // popups closing and messages loading don't send anything DiscorVim listens to: catch up on those
         interval = setInterval(schedule, 500);
         schedule();
     },
@@ -439,13 +441,12 @@ export default definePlugin({
         picker.close();
         cursor.clear();
         panes.clear();
-        statusbar.remove();
         windowButtons(true);
-        document.body.classList.remove("vimcord-insert", "vimcord-visual", "vimcord-has-bar");
+        document.body.classList.remove("discorvim-insert", "discorvim-visual");
     },
 
     flux: {
-        // Discord's keyboard mode (Tab between buttons, focus outlines) gets in the way of vimcord's: switch it back off,
+        // Discord's keyboard mode (Tab between buttons, focus outlines) gets in the way of DiscorVim's: switch it back off,
         // unless a popup is open
         ACCESSIBILITY_KEYBOARD_MODE_ENABLE() {
             setTimeout(keyboardModeOff);

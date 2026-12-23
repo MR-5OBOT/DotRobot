@@ -14,8 +14,8 @@ import { MessageActions, MessageStore, SelectedChannelStore } from "@webpack/com
 import { getMessage, hasMoreAfter, scrollToPresent } from "./discord";
 import { hover } from "./media";
 
-const ATTR = "data-vimcord-cursor";
-const VISUAL = "data-vimcord-visual";
+const ATTR = "data-discorvim-cursor";
+const VISUAL = "data-discorvim-visual";
 
 let cursorId: string | null = null;
 // visual mode: the other end of the selection (the cursor is the moving end)

@@ -1,27 +1,21 @@
-# vimcord
+# DiscorVim
+
+Our own copy of [vimcord](https://github.com/RyanAHayden/vimcord) by RyanAHayden, changed a lot since.
 
 Vim-style Discord, as a [Vencord](https://github.com/Vendicated/Vencord) userplugin: lazygit-style panes, a message
-cursor you move with `j`/`k`, NORMAL / INSERT / VISUAL modes with a lualine-style bar, which-key hints and a Space
+cursor you move with `j`/`k`, NORMAL / INSERT / VISUAL modes, which-key hints and a Space
 leader. Colors follow Discord's (or your Vencord theme's).
 
 Press `?` in Discord for every binding, or `/` after any prefix to search them.
 
 ## Install
 
-vimcord is a userplugin, so it needs Vencord built from source:
-
-```sh
-git clone https://github.com/Vendicated/Vencord && cd Vencord
-pnpm install --frozen-lockfile
-git clone https://github.com/RyanAHayden/vimcord src/userplugins/vimcord
-pnpm build && pnpm inject
-```
-
-Then enable **VimCord** in Vencord's plugin settings and restart Discord. To update: `git -C src/userplugins/vimcord pull && pnpm build`.
+Run `scripts/setup-discorvim.sh` from the dotfiles repo: it builds Vencord from source with DiscorVim in it. Then enable
+**DiscorVim** in Vencord's plugin settings and restart Vesktop. Run it again after editing anything here.
 
 ## Modes
 
-- **NORMAL**: vimcord has the keyboard. The message cursor is always on screen.
+- **NORMAL**: DiscorVim has the keyboard. The message cursor is always on screen.
 - **INSERT**: typing in a text box (`i`, `r` get you there). `Esc` always goes back to NORMAL, keeping your draft.
 - **VISUAL**: `v` selects messages; move to extend, then `y` copies them or `d` deletes them (asks once).
 - In NORMAL, each `Esc` backs out of one thing: keys typed so far, visual mode, a list pane, a pending reply, then marks the channel read.
@@ -38,13 +32,14 @@ Then enable **VimCord** in Vencord's plugin settings and restart Discord. To upd
 | `/` | in the channels or servers pane: fuzzy-find in it (servers start with the most recently used) |
 | `/` | in the messages pane: search this channel; Page Up / Page Down changes results page |
 | `Space e` / `Space m` | hide / show channels, members |
-| `Space u` | UI toggles: `e` channels, `m` members, `s` servers, `h` channel header |
+| `Space u` | UI toggles: `s` servers, `h` channel header |
 | `Space z` | zoom: only the chat and header (`Space u h` hides the header too) |
 
 In an open profile, `j`/`k`/`h`/`l` move over its buttons, links and servers (`Enter` clicks), `Ctrl-h`/`Ctrl-l` jump
-between its two columns, `Ctrl-d`/`Ctrl-u` scroll, `Tab` works as in
+between its two columns, `d`/`u` scroll, `Tab` works as in
 Discord, `H`/`L` switch its tabs, `i` goes to its message box and `q` closes it. In
-Discord's menus (right-click, or a card's menu in Active Now), `j`/`k`/`h`/`l` move and `q` closes.
+Discord's menus (right-click, or a card's menu in Active Now), `j`/`k`/`h`/`l` move and `q` closes. In any other
+popup (settings, a plugin's options) and the `?` sheet, `j`/`k` and `d`/`u` scroll.
 
 A hidden pane shows while it's focused, and a hidden channel or member list (or DM profile) comes out when the mouse
 goes to its edge of the window. The channel and member lists (and a DM's profile) hide on their own in a narrow
@@ -71,7 +66,7 @@ window. GIFs in the message under the cursor play as if hovered. On the Friends 
 | Going places | |
 |---|---|
 | `J` / `K` | next / previous channel (in the servers pane: server) |
-| `gi`, `Space u r` | first unread message |
+| `gi` | first unread message |
 | `Space Space` | quick switcher (`Ctrl-j`/`k` to move, `Enter` opens, `Esc` closes) |
 | `/` / `Space s g` | search this channel / everywhere |
 
@@ -94,13 +89,13 @@ The window's own buttons are hidden (a setting brings them back).
 
 ## Settings
 
-Hiding channels/servers/header, the auto-hide width, the bar and its hints, scrolloff, the which-key delay, whether
-stray letters are ignored in NORMAL, whether `Esc` leaves text boxes, and whether Discord's own keyboard mode (Tab hopping between buttons, with focus outlines) may stay on. It's
-off by default: vimcord switches it off and Tab cycles its panes instead.
+Hiding channels/servers/header, the auto-hide width, scrolloff, the which-key delay, whether
+stray letters are ignored in NORMAL, and whether `Esc` leaves text boxes. Discord's own keyboard mode (Tab hopping
+between buttons, with focus outlines) is always switched off: Tab cycles DiscorVim's panes instead.
 
 ## How it works
 
-No patches to Discord's code: vimcord listens for keys before Discord does, and calls Discord's own keybind actions
+No patches to Discord's code: DiscorVim listens for keys before Discord does, and calls Discord's own keybind actions
 and message helpers (found by what they do, so a Discord update breaks one action at a time, with a toast, rather
 than the plugin). The message cursor and highlights are data attributes on Discord's elements.
 
