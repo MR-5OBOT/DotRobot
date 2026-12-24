@@ -1,0 +1,39 @@
+#!/bin/sh
+# Scrolling screenshot: omasnap picks the area, scrolls it and joins the picture,
+# then it goes to the Screenshots folder and the clipboard. rishot runs this
+# detached, so its overlay closes first.
+# Usage: scroll-shot <folder> <toast icon>
+
+dir=$1 icon=$2
+exec 9>&- # rishot's single-instance lock
+
+toast() { notify-send -a rishot -i "$icon" "$@"; }
+
+command -v omasnap >/dev/null || {
+	toast -u critical "omasnap is not installed" "Run: paru -S omasnap-bin"
+	exit 1
+}
+
+# omasnap reads its colours from HOME and keeps the last captures there, so it
+# gets a throwaway one with rishot's colours.
+home=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$home"' EXIT
+theme=$home/.local/state/omarchy/current/theme
+mkdir -p "$theme" "$dir"
+printf '%s = "%s"\n' background '#181c26' foreground '#ffffff' accent '#e0563b' >"$theme/colors.toml"
+
+sleep 0.5 # rishot's overlay fades out
+err=$(env -u XDG_STATE_HOME -u XDG_CONFIG_HOME HOME="$home" OMASNAP_SCREENSHOT_DIR="$home/out" \
+	omasnap --scroll --copy --save 2>&1) || {
+	toast -u critical "Scrolling screenshot failed" "$(printf '%s\n' "$err" | tail -n 1)"
+	exit 1
+}
+[ -d "$home/out" ] || exit 0 # cancelled
+
+file=$dir/shot-$(date +%Y%m%d-%H%M%S).png
+mv -- "$home"/out/*.png "$file" || {
+	toast -u critical "Save failed" "It is in the clipboard"
+	exit 1
+}
+rm -rf -- "$home" # the toast can wait a long time for its button
+[ "$(toast -A open=Open "Scrolling screenshot saved" "Copied to clipboard too")" = open ] && xdg-open "$file"

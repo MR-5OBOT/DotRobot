@@ -403,6 +403,13 @@ ShellRoot {
         });
     }
 
+    /** Hands over to omasnap, which picks its own area: the frozen picture can't scroll. */
+    function doScroll() {
+        if (root.exporting) return;
+        Quickshell.execDetached([root.iconPath.replace("src/rishot.svg", "bin/scroll-shot"), root.shotsDir, root.iconPath]);
+        Qt.quit();
+    }
+
     function doSave() {
         if (root.exporting) return;
         root.exporting = true;
@@ -588,6 +595,9 @@ ShellRoot {
                         root.openPopover = "";
                         root.selectTool(t);
                         e.accepted = true;
+                    } else if (e.text === "s") {
+                        root.doScroll();
+                        e.accepted = true;
                     } else if (root.phase === "editing" && e.text === "x") {
                         root.doText();
                         e.accepted = true;
@@ -671,6 +681,7 @@ ShellRoot {
                     onUndoRequested: root.undo()
                     onRedoRequested: root.redo()
                     onTextRequested: root.doText()
+                    onScrollRequested: root.doScroll()
                     onCopyRequested: root.doCopy()
                     onSaveRequested: root.doSave()
                     onCloseRequested: Qt.quit()

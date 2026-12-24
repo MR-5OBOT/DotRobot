@@ -41,6 +41,7 @@ PanelWindow {
                         ["Print", "Screenshot region or window (rishot)"],
                         ["Super + Shift + S", "Same as Print (rishot)"],
                         ["X key", "In rishot: copy the text in the area"],
+                        ["S key", "In rishot: scrolling screenshot"],
                         ["Super + R", "Record the screen / stop"]
                     ]
                 }],

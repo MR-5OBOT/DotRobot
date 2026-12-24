@@ -6,6 +6,13 @@ hl.layer_rule({
 	no_anim = true,
 })
 
+-- it reads the live screen back while scrolling, so its overlay must not fade
+hl.layer_rule({
+	name = "no-anim-omasnap",
+	match = { namespace = "^omasnap$" },
+	no_anim = true,
+})
+
 -- Workspace assignments
 hl.window_rule({ match = { class = "^(helium)$" }, workspace = 1 })
 hl.window_rule({ match = { class = "kitty" }, workspace = 2 })

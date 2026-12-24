@@ -2,5 +2,6 @@ bifrost-bin
 helium-browser-bin
 obs-backgroundremoval
 odin4-cli
+omasnap-bin
 open-tv-bin
 vesktop-bin

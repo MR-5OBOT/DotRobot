@@ -24,6 +24,7 @@ Item {
     signal undoRequested()
     signal redoRequested()
     signal textRequested()
+    signal scrollRequested()
     signal copyRequested()
     signal saveRequested()
     signal closeRequested()
@@ -300,6 +301,16 @@ Item {
 
             Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 20; color: tb.sep; Layout.leftMargin: 3; Layout.rightMargin: 3 }
 
+            IconButton {
+                id: scrollBtn
+                icon: "scroll"
+                onClicked: tb.scrollRequested()
+                HoverHandler {
+                    onHoveredChanged: hovered
+                        ? tb.showTip("Scrolling screenshot", "S", scrollBtn.x + row.x + scrollBtn.width / 2)
+                        : tb.hideTip("Scrolling screenshot")
+                }
+            }
             IconButton {
                 id: scanBtn
                 icon: "scan"
