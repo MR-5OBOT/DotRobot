@@ -1,4 +1,45 @@
 #!/usr/bin/env bash
-# Monitor speakers silent while something is playing: restart the PC's sound system (cuts all sound for a moment).
-systemctl --user restart wireplumber pipewire pipewire-pulse &&
-	echo "Sound restarted, press play. Still silent? Open the laptop lid and pull the monitor's power cable for 30 s."
+set -euo pipefail
+
+# Monitor speakers stay silent after the earbuds disconnect.
+#
+# What to do
+# 1. When it happens: reconnect the HDMI, or pull the monitor's power for a few seconds (open the laptop lid first,
+#    or the laptop suspends).
+# 2. To try to prevent it: `fix-sound-loss add` writes one small WirePlumber file that keeps HDMI audio open. No sudo
+#    or reboot. `fix-sound-loss drop` deletes the file to undo it.
+# 3. If that fails: turn off the driver's "silent stream" feature (snd_hda_codec_intelhdmi enable_silent_stream=0,
+#    sudo and a reboot).
+#
+# Without an option it only restarts the PC's sound system.
+
+conf=~/.config/wireplumber/wireplumber.conf.d/hdmi-keep-open.conf
+
+case ${1:-} in
+"") msg="Sound restarted, press play. Still silent? Open the laptop lid and reconnect the HDMI." ;;
+add)
+	mkdir -p "${conf%/*}"
+	cat >"$conf" <<'EOF'
+# Written by fix-sound-loss: keeps the monitor's HDMI audio open so its speakers don't fall asleep.
+monitor.alsa.rules = [
+  {
+    matches = [ { node.name = "~alsa_output.*hdmi.*" } ]
+    actions = { update-props = { session.suspend-timeout-seconds = 0, node.always-process = true } }
+  }
+]
+EOF
+	msg="Added: HDMI audio now stays open."
+	;;
+drop)
+	rm -f "$conf"
+	msg="Dropped: HDMI audio can sleep again."
+	;;
+*)
+	echo "usage: fix-sound-loss [add|drop]" >&2
+	exit 2
+	;;
+esac
+
+# Cuts all sound for a moment.
+systemctl --user restart wireplumber pipewire pipewire-pulse
+echo "$msg"
