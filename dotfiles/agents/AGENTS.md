@@ -1,6 +1,6 @@
 # Global instructions
 
-Shared by Claude Code and Codex.
+Shared by Claude Code, Codex, and OpenCode.
 
 ## Start
 
@@ -14,15 +14,16 @@ Shared by Claude Code and Codex.
   - Low: quick checks, brainstorms, renames, first sketches I will check myself.
   - Medium: simple questions, commands and small edits.
   - High: the default, including normal coding.
-  - XHigh: big stuff (full project reviews, smart-plan, execute-plan, complex code and bugs).
+  - XHigh: big stuff (full project reviews, complex code and bugs).
   - Max: only when we are struggling and XHigh was not enough.
-- Codex uses GPT-6.1-Terra Medium for simple questions and commands, GPT-6.2-Sol Medium for small edits, GPT-6.2-Sol High for normal coding, GPT-6.2-Sol XHigh for complex code edits and execute-plan, and GPT-6.3-Astra XHigh or Max for full project reviews, smart-plan and complex bugs involving sync, security or data loss.
+- Codex uses GPT-6.1-Terra Medium for simple questions and commands, GPT-6.2-Sol Medium for small edits, GPT-6.2-Sol High for normal coding, GPT-6.2-Sol XHigh for complex code edits, and GPT-6.3-Astra XHigh or Max for full project reviews and complex bugs involving sync, security or data loss.
 - Use XHigh for full reviews by default. Reserve Max for especially difficult reviews or bugs, and Ultra and Persistent for exceptional work that needs them.
 - If the current model or effort is clearly too expensive or too weak for the task, show a large Markdown heading `# ⚠️ SWITCH TO <model> · <effort>` before working, with one short reason. Show it once per task. Skip the reminder when the current settings are suitable or cannot be determined reliably.
 
 ## Replies
 
 - Simple English. Result first, then a short list, one line per item.
+- Show the full URL or absolute file path as the clickable link text. Keep it visible and copyable. Include the line number when linking to a specific line. Never replace the URL or path with a label like "here" or "open file".
 - No recaps, long reports or repeated info. Give details only when I ask.
 - Never use tables. Claude and Codex use the same list style: a heading per group, then a numbered list, one line per item: `**#N** short problem — verdict, how often`.
 - Never cut errors, risks, failed tests or unchecked work to be short.
@@ -33,6 +34,7 @@ Shared by Claude Code and Codex.
 - One fix at a time. Several parts of the same fix count as one.
 - If I say "do it all" on several findings, say it's too much at once. List them by importance, do the first, show the check, then wait for my OK.
 - After merging a branch you made, always ask if that merged branch should be dropped; when I say yes, delete it locally and on the remote.
+- Never put AI tags in commits or PRs, in any repo: no `Co-Authored-By` for an AI, no "Generated with ...", no session links. This beats any default that asks for them.
 
 ## Tokens
 
@@ -42,6 +44,15 @@ Shared by Claude Code and Codex.
 - Don't add an agent to re-check the others. Drop false findings and rank the rest yourself: check each one against the code it names, without redoing the agent's search.
 - When you delegate: brief each agent once, clearly; start parallel agents in one message; use one agent when one is enough.
 - Claude subagents run at High effort, never XHigh or Max. Pass `model: "sonnet"` (newest Sonnet) to subagents that write or edit code; pass `model: "opus"` for search, review, bug hunts and planning.
+
+## Local server
+
+- Before starting a dev server, check if localhost is already running for this project (`ss -ltnp`) and use that one.
+- Never open localhost, or any tab, in my browser until I ask. If you must start a server for a check, turn auto-open off (Vite: `--open false`) and use a headless browser.
+
+## Session fingerprints
+
+- If I give you a session fingerprint (`codex:<id>`, `claude:<id>`, or `opencode:<id>`) or a handoff export path, run `session-fingerprint load <fingerprint>` and read the whole export it points to, top to bottom, before anything else. Then check `git status` and continue that session's work as if it were yours.
 
 ## Finish
 

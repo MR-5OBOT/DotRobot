@@ -23,7 +23,7 @@ position) in `dotfiles/.config/hypr/lua_configs/monitors.lua` and the keyboard i
 
 ## By hand
 
-- Claude Code and Codex: install them, then run `scripts/setup-claude.sh --plugins-only` for their plugins.
+- Claude Code, Codex, and OpenCode: if not installed during `install.sh`, install the official CLIs from `https://claude.ai`, `https://chatgpt.com/codex`, and `https://opencode.ai`, then run `scripts/setup-agents.sh`.
 - Discord (Vesktop), once: turn on the `mr5obot-theme.css` theme and the DiscorVim plugin, then in its
   settings turn Hide servers on and Hide header off.
 

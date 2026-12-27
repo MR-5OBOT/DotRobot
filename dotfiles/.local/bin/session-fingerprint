@@ -1,0 +1,1244 @@
+#!/usr/bin/env python3
+"""Hand a Claude Code, Codex, or OpenCode session to another agent by fingerprint.
+
+A fingerprint is `<agent>:<session-id>` (e.g. `codex:01a2b950-...`,
+`claude:65d58c35-...`, `opencode:ses_...`). Any agent given a fingerprint runs
+`session-fingerprint load <fp>` to export the saved conversation, tool calls,
+compaction summaries, errors, and current git state.
+
+Usage:
+  session-fingerprint [show]        Print and copy this session's fingerprint.
+  session-fingerprint load FP       Export a session by fingerprint, bare ID,
+                                    or transcript path; prints the export path.
+
+Plain shell commands (`!session-fingerprint` inside Claude, Codex, or OpenCode)
+need no model quota, so they still work after a usage limit is hit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+HOME = Path.home()
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or (HOME / ".local/state")) / "session-fingerprint"
+EXPORTS_DIR = STATE_DIR / "exports"
+
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (HOME / ".claude"))
+CODEX_DIR = Path(os.environ.get("CODEX_HOME") or (HOME / ".codex"))
+OPENCODE_DB = Path(
+    os.environ.get("OPENCODE_DB")
+    or (Path(os.environ.get("XDG_DATA_HOME") or (HOME / ".local/share")) / "opencode/opencode.db")
+)
+
+AGENTS = ("codex", "claude", "opencode")
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+OPENCODE_ID_RE = re.compile(r"^ses_[A-Za-z0-9_-]+$")
+FP_RE = re.compile(r"^(claude|codex|opencode):(\S+)$")
+
+LIMIT_PATTERNS = re.compile(
+    r"(usage[_\s-]*limit|rate[_\s-]*limit|hit your .*limit|out of extra usage|too many requests|free-limit|quota.*(exceeded|reached|limit))",
+    re.IGNORECASE,
+)
+
+BOILERPLATE_PREFIXES = (
+    "# AGENTS.md instructions",
+    "<INSTRUCTIONS>",
+    "<environment_context>",
+    "<system-reminder>",
+    "<permissions instructions>",
+    "<user_instructions>",
+    "<turn_aborted>",
+)
+
+TOOL_INPUT_LIMIT = 2000
+TOOL_OUTPUT_LIMIT = 2500
+# Exports above this size trim older tool calls harder (messages always stay full).
+EXPORT_BUDGET_BYTES = 400_000  # ~100k tokens
+RECENT_TOOL_CALLS = 80
+# (old tool input limit, old tool output limit); 0 output = drop old outputs.
+TRIM_LEVELS = ((TOOL_INPUT_LIMIT, TOOL_OUTPUT_LIMIT), (600, 600), (300, 200), (150, 0))
+
+
+@dataclass
+class Event:
+    kind: str  # user | assistant | tool_call | tool_output | reasoning | note
+    text: str
+    timestamp: str = ""
+    name: str = ""
+
+
+@dataclass
+class SessionInfo:
+    agent: str
+    session_id: str
+    source_path: str
+    cwd: str
+    title: str
+    is_rate_limited: bool
+    limit_message: str = ""
+    limit_timestamp: str = ""
+    events: list[Event] = field(default_factory=list)
+    blocked_prompt: str = ""
+    mtime: float = 0.0
+    is_active: bool = False
+
+    @property
+    def fingerprint(self) -> str:
+        return f"{self.agent}:{self.session_id}"
+
+    @property
+    def has_conversation(self) -> bool:
+        return any(e.kind in ("user", "assistant") for e in self.events)
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+
+def now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ms_to_iso(ms: int | float | None) -> str:
+    if not ms:
+        return ""
+    try:
+        return dt.datetime.fromtimestamp(float(ms) / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return ""
+
+
+def relative_time(ts: str | float | None) -> str:
+    if not ts:
+        return "unknown time"
+    try:
+        if isinstance(ts, (int, float)):
+            epoch = float(ts)
+        else:
+            s = ts.strip()
+            if s.endswith("Z"):
+                s = s[:-1] + "+00:00"
+            epoch = dt.datetime.fromisoformat(s).timestamp()
+        diff = max(0, int(time.time() - epoch))
+        if diff < 60:
+            return f"{diff}s ago"
+        if diff < 3600:
+            return f"{diff // 60}m ago"
+        if diff < 86400:
+            return f"{diff // 3600}h ago"
+        return f"{diff // 86400}d ago"
+    except Exception:
+        return "recently"
+
+
+def short_time(ts: str) -> str:
+    if not ts:
+        return ""
+    m = re.search(r"T(\d{2}:\d{2}:\d{2})", ts)
+    return m.group(1) if m else ""
+
+
+def normalize_dir(path: str | None) -> str:
+    if not path:
+        return ""
+    try:
+        return os.path.realpath(os.path.expanduser(path))
+    except Exception:
+        return path.rstrip("/")
+
+
+def clip(text: str, limit: int) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)].rstrip() + "…"
+
+
+def clip_middle(text: str, limit: int) -> str:
+    """Keep the head and tail of long tool output (errors usually sit at the end)."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    head = int(limit * 0.65)
+    tail = limit - head
+    cut = len(text) - head - tail
+    return f"{text[:head].rstrip()}\n… [{cut} chars trimmed] …\n{text[-tail:].lstrip()}"
+
+
+def fenced(text: str, lang: str = "") -> str:
+    fence = "```"
+    while fence in text:
+        fence += "`"
+    return f"{fence}{lang}\n{text}\n{fence}"
+
+
+def copy_clipboard(text: str) -> tuple[bool, str]:
+    candidates: list[tuple[str, list[str]]] = []
+    if os.environ.get("WAYLAND_DISPLAY"):
+        candidates.append(("wl-copy", ["wl-copy"]))
+    if os.environ.get("DISPLAY"):
+        candidates.append(("xclip", ["xclip", "-selection", "clipboard"]))
+        candidates.append(("xsel", ["xsel", "-b", "-i"]))
+    if not candidates:
+        return False, "no active Wayland/X11 display"
+    for tool, args in candidates:
+        exe = shutil.which(tool)
+        if not exe:
+            continue
+        cmd = [exe, *args[1:]]
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            assert proc.stdin is not None
+            proc.stdin.write(text.encode("utf-8"))
+            proc.stdin.close()
+            return True, ""
+        except Exception as exc:
+            return False, f"{tool} failed: {exc}"
+    return False, "no clipboard tool found (wl-copy/xclip/xsel)"
+
+
+def open_sqlite_ro(path: Path) -> sqlite3.Connection:
+    encoded = urllib.parse.quote(str(path), safe="/:")
+    return sqlite3.connect(f"file:{encoded}?mode=ro", uri=True)
+
+
+def safe_mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+# ---------------------------------------------------------------------------
+# Transcript / DB lookup
+# ---------------------------------------------------------------------------
+
+
+def find_codex_rollout_by_id(session_id: str) -> Path | None:
+    if not session_id:
+        return None
+    db_path = CODEX_DIR / "state_5.sqlite"
+    if db_path.exists():
+        try:
+            conn = open_sqlite_ro(db_path)
+            row = conn.execute(
+                "SELECT rollout_path FROM threads WHERE id = ? LIMIT 1",
+                (session_id,),
+            ).fetchone()
+            conn.close()
+            if row and row[0] and Path(row[0]).is_file():
+                return Path(row[0])
+        except Exception:
+            pass
+    sessions_dir = CODEX_DIR / "sessions"
+    if sessions_dir.is_dir():
+        for match in sessions_dir.rglob(f"*{session_id}*.jsonl"):
+            if match.is_file():
+                return match
+    return None
+
+
+def encode_claude_project_dir(cwd: str) -> str:
+    return re.sub(r"[^A-Za-z0-9-]", "-", cwd)
+
+
+def find_claude_transcript_by_id(session_id: str, cwd: str = "") -> Path | None:
+    if not session_id:
+        return None
+    projects_dir = CLAUDE_DIR / "projects"
+    if not projects_dir.is_dir():
+        return None
+    for c in {cwd, normalize_dir(cwd)} - {""}:
+        direct = projects_dir / encode_claude_project_dir(c) / f"{session_id}.jsonl"
+        if direct.is_file():
+            return direct
+    for match in projects_dir.glob(f"*/{session_id}.jsonl"):
+        if match.is_file():
+            return match
+    return None
+
+
+def opencode_session_exists(session_id: str) -> bool:
+    if not session_id or not OPENCODE_DB.is_file():
+        return False
+    try:
+        conn = open_sqlite_ro(OPENCODE_DB)
+        row = conn.execute("SELECT 1 FROM session_v2 WHERE id = ? LIMIT 1", (session_id,)).fetchone()
+        conn.close()
+        return row is not None
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Transcript parsers
+# ---------------------------------------------------------------------------
+
+
+def load_codex_titles() -> dict[str, str]:
+    titles: dict[str, str] = {}
+    idx = CODEX_DIR / "session_index.jsonl"
+    if not idx.is_file():
+        return titles
+    try:
+        with idx.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                sid = obj.get("id")
+                name = obj.get("thread_name")
+                if sid and name:
+                    titles[str(sid)] = str(name)
+    except OSError:
+        pass
+    return titles
+
+
+def is_boilerplate_user_text(text: str) -> bool:
+    stripped = text.lstrip()
+    if not stripped:
+        return True
+    if stripped.startswith(BOILERPLATE_PREFIXES):
+        return True
+    if stripped.startswith(("<command-name>", "<local-command-", "<command-message>")):
+        return True
+    return False
+
+
+def flatten_text(content: Any) -> str:
+    """Flatten tool output / content arrays into plain text."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        s = content.strip()
+        if s.startswith("{") and '"output"' in s[:200]:
+            try:
+                obj = json.loads(s)
+                if isinstance(obj, dict) and "output" in obj:
+                    return flatten_text(obj["output"])
+            except json.JSONDecodeError:
+                pass
+        return s
+    if isinstance(content, list):
+        parts = []
+        for c in content:
+            if isinstance(c, dict):
+                if c.get("type") in ("image", "input_image"):
+                    parts.append("[image]")
+                else:
+                    parts.append(flatten_text(c.get("text") if "text" in c else c.get("content")))
+            else:
+                parts.append(flatten_text(c))
+        return "\n".join(p for p in parts if p).strip()
+    if isinstance(content, dict):
+        return flatten_text(content.get("text") or content.get("content") or json.dumps(content))
+    return str(content)
+
+
+def tool_input_text(inp: Any) -> str:
+    if isinstance(inp, str):
+        s = inp.strip()
+        try:
+            obj = json.loads(s)
+            if isinstance(obj, dict):
+                return json.dumps(obj, indent=1, ensure_ascii=False)
+        except json.JSONDecodeError:
+            pass
+        return s
+    try:
+        return json.dumps(inp, indent=1, ensure_ascii=False)
+    except Exception:
+        return str(inp)
+
+
+def parse_claude_session(path: Path) -> SessionInfo:
+    session_id = path.stem
+    cwd = ""
+    custom_title = ""
+    ai_title = ""
+    events: list[Event] = []
+    tool_names: dict[str, str] = {}
+
+    limited = False
+    limit_message = ""
+    limit_timestamp = ""
+    pending_user = ""
+
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            try:
+                d = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(d, dict):
+                continue
+
+            if not cwd and isinstance(d.get("cwd"), str) and d["cwd"]:
+                cwd = d["cwd"]
+            if d.get("sessionId") and session_id == path.stem:
+                session_id = str(d["sessionId"])
+
+            rtype = d.get("type")
+            ts = str(d.get("timestamp") or "")
+            if rtype == "custom-title" and d.get("customTitle"):
+                custom_title = str(d["customTitle"]).strip()
+                continue
+            if rtype == "ai-title" and (d.get("aiTitle") or d.get("title")):
+                ai_title = str(d.get("aiTitle") or d.get("title")).strip()
+                continue
+            if rtype == "summary" and d.get("summary"):
+                events.append(Event("note", f"Session summary: {d['summary']}", ts))
+                continue
+            if rtype not in ("user", "assistant") or d.get("isSidechain"):
+                continue
+
+            msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+            content = msg.get("content")
+
+            if rtype == "user":
+                if d.get("isCompactSummary"):
+                    events.append(Event("note", "Earlier context was compacted. Summary:\n" + flatten_text(content), ts))
+                    continue
+                if d.get("isMeta"):
+                    continue
+                blocks = [{"type": "text", "text": content}] if isinstance(content, str) else (content or [])
+                for b in blocks:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "text":
+                        text = str(b.get("text") or "").strip()
+                        if text and not is_boilerplate_user_text(text):
+                            events.append(Event("user", text, ts))
+                            pending_user = text
+                    elif b.get("type") == "tool_result":
+                        out = flatten_text(b.get("content"))
+                        name = tool_names.get(str(b.get("tool_use_id") or ""), "tool")
+                        if b.get("is_error"):
+                            out = "[error] " + out
+                        events.append(Event("tool_output", out, ts, name))
+                continue
+
+            # assistant
+            blocks = [{"type": "text", "text": content}] if isinstance(content, str) else (content if isinstance(content, list) else [])
+            api_error = str(d.get("apiError") or "")
+            err = str(d.get("error") or "")
+            err_type = str(d.get("apiErrorType") or "")
+            status = d.get("apiErrorStatus")
+            quota = d.get("quotaLimits") if isinstance(d.get("quotaLimits"), dict) else {}
+            texts = [str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
+            joined = "\n".join(texts).strip()
+            is_synthetic = msg.get("model") == "<synthetic>"
+            is_limit = (
+                api_error == "usage_limit_reached"
+                or err == "rate_limit"
+                or err_type == "rate_limit_error"
+                or status == 429
+                or quota.get("status") == "rejected"
+                or (is_synthetic and bool(LIMIT_PATTERNS.search(joined)))
+            )
+            if is_limit:
+                plan_line = ""
+                if isinstance(d.get("apiErrorParams"), dict):
+                    plan_line = str(d["apiErrorParams"].get("plan_limit_line") or "")
+                limited = True
+                limit_message = plan_line or joined or api_error or "Claude usage limit reached"
+                limit_timestamp = ts
+                events.append(Event("note", f"USAGE LIMIT HIT: {limit_message}", ts))
+                continue
+
+            produced = False
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                bt = b.get("type")
+                if bt == "text" and str(b.get("text") or "").strip():
+                    events.append(Event("assistant", str(b["text"]).strip(), ts))
+                    produced = True
+                elif bt == "tool_use":
+                    name = str(b.get("name") or "tool")
+                    tool_names[str(b.get("id") or "")] = name
+                    events.append(Event("tool_call", tool_input_text(b.get("input")), ts, name))
+                    produced = True
+                elif bt == "thinking" and str(b.get("thinking") or "").strip():
+                    events.append(Event("reasoning", str(b["thinking"]).strip(), ts))
+            if produced:
+                limited = False
+                limit_message = ""
+                limit_timestamp = ""
+                pending_user = ""
+
+    first_user = next((e.text for e in events if e.kind == "user"), "")
+    first_line = first_user.splitlines()[0] if first_user.strip() else ""
+    return SessionInfo(
+        agent="claude",
+        session_id=session_id,
+        source_path=str(path),
+        cwd=normalize_dir(cwd),
+        title=custom_title or ai_title or clip(first_line, 60) or session_id[:12],
+        is_rate_limited=limited,
+        limit_message=limit_message,
+        limit_timestamp=limit_timestamp,
+        events=events,
+        blocked_prompt=pending_user if limited else "",
+        mtime=mtime,
+    )
+
+
+def parse_codex_session(path: Path, titles_map: dict[str, str] | None = None) -> SessionInfo:
+    if titles_map is None:
+        titles_map = load_codex_titles()
+
+    session_id = ""
+    cwd = ""
+    events: list[Event] = []
+    tool_names: dict[str, str] = {}
+
+    limited = False
+    limit_message = ""
+    limit_timestamp = ""
+    pending_user = ""
+
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            try:
+                d = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(d, dict):
+                continue
+
+            rtype = d.get("type")
+            p = d.get("payload") if isinstance(d.get("payload"), dict) else {}
+            ts = str(d.get("timestamp") or "")
+
+            if rtype == "session_meta":
+                session_id = str(p.get("id") or session_id)
+                if p.get("cwd"):
+                    cwd = str(p["cwd"])
+            elif rtype == "turn_context":
+                if not cwd and p.get("cwd"):
+                    cwd = str(p["cwd"])
+            elif rtype == "compacted":
+                summary = flatten_text(p.get("message") or p.get("replacement_history") or "")
+                events.append(Event("note", "Earlier context was compacted. Summary:\n" + clip(summary, 6000), ts))
+            elif rtype == "response_item":
+                pt = p.get("type")
+                if pt == "message":
+                    role = str(p.get("role") or "")
+                    if role not in ("user", "assistant"):
+                        continue
+                    text = flatten_text(p.get("content") if isinstance(p.get("content"), list) else [])
+                    if not text:
+                        continue
+                    if role == "user":
+                        if is_boilerplate_user_text(text):
+                            continue
+                        if text.lstrip().startswith("<user_shell_command>"):
+                            events.append(Event("note", "User ran a shell command:\n" + clip_middle(text, TOOL_OUTPUT_LIMIT), ts))
+                            continue
+                        if events and events[-1].kind == "user" and events[-1].text == text:
+                            continue
+                        events.append(Event("user", text, ts))
+                        pending_user = text
+                    else:
+                        events.append(Event("assistant", text, ts))
+                        limited = False
+                        limit_message = ""
+                        limit_timestamp = ""
+                        pending_user = ""
+                elif pt in ("function_call", "custom_tool_call", "local_shell_call"):
+                    name = str(p.get("name") or pt)
+                    tool_names[str(p.get("call_id") or "")] = name
+                    args = p.get("arguments") if "arguments" in p else p.get("input", p.get("action"))
+                    events.append(Event("tool_call", tool_input_text(args), ts, name))
+                elif pt in ("function_call_output", "custom_tool_call_output", "local_shell_call_output"):
+                    name = tool_names.get(str(p.get("call_id") or ""), "tool")
+                    events.append(Event("tool_output", flatten_text(p.get("output")), ts, name))
+                elif pt == "reasoning":
+                    summary = flatten_text(p.get("summary") or [])
+                    if summary:
+                        events.append(Event("reasoning", summary, ts))
+            elif rtype == "event_msg":
+                pt = p.get("type")
+                if pt == "task_complete":
+                    err = p.get("error") if isinstance(p.get("error"), dict) else None
+                    if err:
+                        err_info = str(err.get("codex_error_info") or "")
+                        err_msg = str(err.get("message") or "")
+                        if "usage_limit" in err_info.lower() or "rate_limit" in err_info.lower() or LIMIT_PATTERNS.search(err_msg):
+                            limited = True
+                            limit_message = err_msg or err_info or "Codex usage limit exceeded"
+                            limit_timestamp = ts
+                            events.append(Event("note", f"USAGE LIMIT HIT: {limit_message}", ts))
+                        else:
+                            events.append(Event("note", f"Turn failed: {err_msg or err_info}", ts))
+                    elif p.get("last_agent_message"):
+                        limited = False
+                        limit_message = ""
+                        limit_timestamp = ""
+                        pending_user = ""
+                elif pt == "error":
+                    err_msg = str(p.get("message") or "")
+                    if LIMIT_PATTERNS.search(err_msg):
+                        limited = True
+                        limit_message = err_msg
+                        limit_timestamp = ts
+                        events.append(Event("note", f"USAGE LIMIT HIT: {err_msg}", ts))
+
+    if not session_id:
+        m = UUID_RE.search(path.name)
+        session_id = m.group(0) if m else path.stem
+
+    first_user = next((e.text for e in events if e.kind == "user"), "")
+    first_line = first_user.splitlines()[0] if first_user.strip() else ""
+    return SessionInfo(
+        agent="codex",
+        session_id=session_id,
+        source_path=str(path),
+        cwd=normalize_dir(cwd),
+        title=titles_map.get(session_id) or clip(first_line, 60) or session_id[:12],
+        is_rate_limited=limited,
+        limit_message=limit_message,
+        limit_timestamp=limit_timestamp,
+        events=events,
+        blocked_prompt=pending_user if limited else "",
+        mtime=mtime,
+    )
+
+
+def parse_opencode_session(session_id: str) -> SessionInfo | None:
+    if not OPENCODE_DB.is_file():
+        return None
+    try:
+        conn = open_sqlite_ro(OPENCODE_DB)
+    except Exception:
+        return None
+
+    try:
+        row = conn.execute(
+            "SELECT id, directory, title, time_updated, time_busy, time_idle FROM session_v2 WHERE id = ? LIMIT 1",
+            (session_id,),
+        ).fetchone()
+        if not row:
+            return None
+        sid, directory, title, time_updated, time_busy, time_idle = row
+        msg_rows = conn.execute(
+            "SELECT id, type, time_created, data FROM session_message WHERE session_id = ? ORDER BY seq ASC, time_created ASC",
+            (sid,),
+        ).fetchall()
+        part_rows = conn.execute(
+            "SELECT message_id, type, time_created, data FROM session_part WHERE session_id = ? ORDER BY ordinal ASC, time_created ASC",
+            (sid,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    parts_by_msg: dict[str, list[tuple[str, int | None, str]]] = {}
+    for mid, ptype, ptime, pdata in part_rows:
+        parts_by_msg.setdefault(str(mid), []).append((str(ptype or ""), ptime, str(pdata or "")))
+
+    events: list[Event] = []
+    limited = False
+    limit_message = ""
+    limit_timestamp = ""
+    pending_user = ""
+
+    for mid, mtype, mtime_ms, raw_data in msg_rows:
+        try:
+            d = json.loads(raw_data) if raw_data else {}
+        except json.JSONDecodeError:
+            d = {}
+        if not isinstance(d, dict):
+            d = {}
+        ts = ms_to_iso(mtime_ms)
+
+        if mtype == "user":
+            text = flatten_text(d.get("text") if "text" in d else d.get("content"))
+            if text and not is_boilerplate_user_text(text):
+                events.append(Event("user", text, ts))
+                pending_user = text
+        elif mtype == "compaction":
+            summary = flatten_text(d.get("text") or d.get("summary") or d)
+            if summary:
+                events.append(Event("note", "Earlier context was compacted. Summary:\n" + clip(summary, 6000), ts))
+        elif mtype == "assistant":
+            produced = False
+            for ptype, ptime_ms, praw in parts_by_msg.get(str(mid), []):
+                try:
+                    pd = json.loads(praw) if praw else {}
+                except json.JSONDecodeError:
+                    pd = {}
+                if not isinstance(pd, dict):
+                    continue
+                pts = ms_to_iso(ptime_ms) or ts
+                if ptype == "text":
+                    txt = str(pd.get("text") or "").strip()
+                    if txt:
+                        events.append(Event("assistant", txt, pts))
+                        produced = True
+                elif ptype == "reasoning":
+                    txt = str(pd.get("text") or "").strip()
+                    if txt:
+                        events.append(Event("reasoning", txt, pts))
+                elif ptype == "tool":
+                    name = str(pd.get("name") or "tool")
+                    state = pd.get("state") if isinstance(pd.get("state"), dict) else {}
+                    if "input" in state:
+                        events.append(Event("tool_call", tool_input_text(state.get("input")), pts, name))
+                        produced = True
+                    out_raw = state.get("content") if "content" in state else state.get("output")
+                    out_txt = flatten_text(out_raw)
+                    if not out_txt and state.get("error"):
+                        out_txt = "[error] " + flatten_text(state.get("error"))
+                    if out_txt:
+                        events.append(Event("tool_output", out_txt, pts, name))
+                        produced = True
+
+            err = d.get("error") if isinstance(d.get("error"), dict) else None
+            if err:
+                err_type = str(err.get("type") or "")
+                err_msg = str(err.get("message") or "")
+                status = err.get("status")
+                if status == 429 or LIMIT_PATTERNS.search(f"{err_type} {err_msg}"):
+                    limited = True
+                    limit_message = err_msg or err_type or "OpenCode usage limit reached"
+                    limit_timestamp = ts
+                    events.append(Event("note", f"USAGE LIMIT HIT: {limit_message}", ts))
+                elif err_msg:
+                    events.append(Event("note", f"Turn failed: {err_msg}", ts))
+            elif produced:
+                limited = False
+                limit_message = ""
+                limit_timestamp = ""
+                pending_user = ""
+
+    first_user = next((e.text for e in events if e.kind == "user"), "")
+    first_line = first_user.splitlines()[0] if first_user.strip() else ""
+    return SessionInfo(
+        agent="opencode",
+        session_id=str(sid),
+        source_path=f"{OPENCODE_DB}#{sid}",
+        cwd=normalize_dir(str(directory or "")),
+        title=str(title or "").strip() or clip(first_line, 60) or str(sid)[:14],
+        is_rate_limited=limited,
+        limit_message=limit_message,
+        limit_timestamp=limit_timestamp,
+        events=events,
+        blocked_prompt=pending_user if limited else "",
+        mtime=float(time_updated) / 1000.0 if time_updated else 0.0,
+        is_active=bool(time_busy is not None and (time_idle is None or time_busy >= time_idle)),
+    )
+
+
+def agent_from_path(path: Path) -> str:
+    return "codex" if str(path).startswith(str(CODEX_DIR)) or "/.codex/" in str(path) else "claude"
+
+
+def resolve_fingerprint(fp: str) -> tuple[SessionInfo | None, str]:
+    """Accept `<agent>:<id>`, a bare ID, or a `.jsonl` transcript path."""
+    fp = fp.strip().strip("`'\"")
+    as_path = Path(fp).expanduser()
+    if as_path.suffix == ".jsonl" and as_path.is_file():
+        ag = agent_from_path(as_path)
+        return (parse_codex_session(as_path) if ag == "codex" else parse_claude_session(as_path)), ""
+
+    m = FP_RE.match(fp)
+    if m:
+        agents = [m.group(1)]
+        sid = m.group(2)
+    else:
+        sid = fp
+        agents = ["opencode", "codex", "claude"] if OPENCODE_ID_RE.match(sid) else ["codex", "claude", "opencode"]
+
+    for agent in agents:
+        if agent == "codex":
+            found = find_codex_rollout_by_id(sid)
+            if found:
+                return parse_codex_session(found), ""
+        elif agent == "claude":
+            found = find_claude_transcript_by_id(sid)
+            if found:
+                return parse_claude_session(found), ""
+        elif agent == "opencode":
+            if opencode_session_exists(sid):
+                info = parse_opencode_session(sid)
+                if info:
+                    return info, ""
+    return None, f"No Claude/Codex/OpenCode session found for fingerprint: {fp}"
+
+
+# ---------------------------------------------------------------------------
+# Process / env / folder detection (zero Kitty, works inside any terminal)
+# ---------------------------------------------------------------------------
+
+
+def detect_agent_from_cmdline(cmdline: list[str] | None) -> str | None:
+    for tok in (cmdline or [])[:4]:
+        base = os.path.basename(tok).lower()
+        if base == "claude" or "/claude/versions/" in tok:
+            return "claude"
+        if base == "codex" or "/.codex/" in tok:
+            return "codex"
+        if base == "opencode" or "/.opencode/" in tok:
+            return "opencode"
+    return None
+
+
+def walk_ancestors() -> list[tuple[int, list[str]]]:
+    """Walk parent PIDs from our parent up to PID 1."""
+    ancestors: list[tuple[int, list[str]]] = []
+    seen: set[int] = set()
+    pid = os.getppid()
+    while pid > 1 and pid not in seen and len(ancestors) < 24:
+        seen.add(pid)
+        try:
+            raw_cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+            cmdline = [s for s in raw_cmd.decode("utf-8", errors="ignore").split("\x00") if s]
+        except OSError:
+            cmdline = []
+        ancestors.append((pid, cmdline))
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="ignore")
+            pid = int(stat[stat.rfind(")") + 2 :].split()[1])
+        except Exception:
+            break
+    return ancestors
+
+
+def find_session_from_pid(agent: str, pid: int, cwd: str) -> SessionInfo | None:
+    if agent == "claude":
+        sf = CLAUDE_DIR / "sessions" / f"{pid}.json"
+        if sf.is_file():
+            try:
+                data = json.loads(sf.read_text(encoding="utf-8"))
+                sid = str(data.get("sessionId") or data.get("session_id") or "")
+                found = find_claude_transcript_by_id(sid, str(data.get("cwd") or cwd))
+                if found:
+                    return parse_claude_session(found)
+            except Exception:
+                pass
+    elif agent == "codex":
+        lock_dir = str(CODEX_DIR / "thread-writer-locks")
+        sessions_dir = str(CODEX_DIR / "sessions")
+        fd_dir = Path(f"/proc/{pid}/fd")
+        if fd_dir.is_dir():
+            try:
+                for fd_entry in fd_dir.iterdir():
+                    try:
+                        target = os.readlink(fd_entry)
+                    except OSError:
+                        continue
+                    if target.startswith(sessions_dir) and target.endswith(".jsonl") and Path(target).is_file():
+                        return parse_codex_session(Path(target))
+                    if target.startswith(lock_dir) and target.endswith(".lock"):
+                        found = find_codex_rollout_by_id(Path(target).stem)
+                        if found:
+                            return parse_codex_session(found)
+            except OSError:
+                pass
+    return None
+
+
+def find_candidates_by_cwd(agent: str, cwd: str) -> list[SessionInfo]:
+    norm_cwd = normalize_dir(cwd)
+    sessions: list[SessionInfo] = []
+
+    if agent == "claude":
+        proj = CLAUDE_DIR / "projects" / encode_claude_project_dir(norm_cwd)
+        if proj.is_dir():
+            paths = sorted(
+                (p for p in proj.glob("*.jsonl") if p.is_file() and safe_mtime(p) > 0 and p.stat().st_size > 100),
+                key=safe_mtime,
+                reverse=True,
+            )[:15]
+            for p in paths:
+                try:
+                    info = parse_claude_session(p)
+                    if info.has_conversation or info.is_rate_limited:
+                        sessions.append(info)
+                except Exception:
+                    continue
+    elif agent == "codex":
+        seen: set[Path] = set()
+        paths: list[Path] = []
+        db_path = CODEX_DIR / "state_5.sqlite"
+        if db_path.exists():
+            try:
+                conn = open_sqlite_ro(db_path)
+                rows = conn.execute(
+                    "SELECT rollout_path FROM threads WHERE cwd = ? ORDER BY updated_at DESC LIMIT 15",
+                    (norm_cwd,),
+                ).fetchall()
+                conn.close()
+                for (rp,) in rows:
+                    if rp and Path(rp).is_file() and Path(rp) not in seen:
+                        seen.add(Path(rp))
+                        paths.append(Path(rp))
+            except Exception:
+                pass
+        sessions_dir = CODEX_DIR / "sessions"
+        if sessions_dir.is_dir():
+            recent = sorted(sessions_dir.rglob("*.jsonl"), key=safe_mtime, reverse=True)[:25]
+            for p in recent:
+                if p in seen:
+                    continue
+                try:
+                    with p.open(encoding="utf-8", errors="replace") as fh:
+                        meta = json.loads(fh.readline())
+                    if normalize_dir(meta.get("payload", {}).get("cwd")) == norm_cwd:
+                        seen.add(p)
+                        paths.append(p)
+                except Exception:
+                    continue
+        titles_map = load_codex_titles()
+        for p in paths:
+            try:
+                info = parse_codex_session(p, titles_map)
+                if info.has_conversation or info.is_rate_limited:
+                    sessions.append(info)
+            except Exception:
+                continue
+    elif agent == "opencode" and OPENCODE_DB.is_file():
+        try:
+            conn = open_sqlite_ro(OPENCODE_DB)
+            rows = conn.execute(
+                """
+                SELECT id FROM session_v2
+                WHERE directory = ? OR directory = ?
+                ORDER BY
+                  CASE WHEN time_busy IS NOT NULL AND (time_idle IS NULL OR time_busy >= time_idle) THEN 1 ELSE 0 END DESC,
+                  time_updated DESC
+                LIMIT 15
+                """,
+                (cwd, norm_cwd),
+            ).fetchall()
+            conn.close()
+            for (sid,) in rows:
+                info = parse_opencode_session(str(sid))
+                if info and (info.has_conversation or info.is_rate_limited):
+                    sessions.append(info)
+        except Exception:
+            pass
+
+    sessions.sort(key=lambda s: (s.is_active, s.mtime), reverse=True)
+    return sessions
+
+
+def run_fzf(lines: list[str], header: str, prompt: str) -> str | None:
+    fzf_bin = shutil.which("fzf")
+    if not fzf_bin:
+        return None
+    res = subprocess.run(
+        [fzf_bin, "--height=40%", "--layout=reverse", "--border=rounded", "--no-multi", "--no-sort",
+         "--prompt", prompt, "--header", header],
+        input="\n".join(lines) + "\n",
+        text=True,
+        stdout=subprocess.PIPE,
+        check=False,
+    )
+    if res.returncode != 0:
+        return None
+    return res.stdout.strip()
+
+
+def detect_session(args: argparse.Namespace) -> tuple[SessionInfo | None, str]:
+    """Detect the current Claude, Codex, or OpenCode session without Kitty."""
+    if args.transcript:
+        return resolve_fingerprint(args.transcript)
+
+    cwd = normalize_dir(args.cwd or os.getcwd())
+    requested_agent = args.agent
+
+    # 1. Session ID exported directly by the agent into child shell commands.
+    env_checks = (
+        ("CODEX_THREAD_ID", "codex"),
+        ("CLAUDE_SESSION_ID", "claude"),
+        ("CLAUDE_CODE_SESSION_ID", "claude"),
+        ("OPENCODE_SESSION_ID", "opencode"),
+    )
+    for var, env_agent in env_checks:
+        if requested_agent and requested_agent != env_agent:
+            continue
+        sid = os.environ.get(var, "").strip()
+        if sid:
+            info, _ = resolve_fingerprint(f"{env_agent}:{sid}")
+            if info:
+                return info, ""
+
+    # 2. Walk ancestor processes to find the parent Claude / Codex / OpenCode PID.
+    detected_agent = requested_agent
+    for apid, cmdline in walk_ancestors():
+        ag = detect_agent_from_cmdline(cmdline)
+        if not ag:
+            continue
+        if requested_agent and ag != requested_agent:
+            continue
+        detected_agent = ag
+        exact = find_session_from_pid(ag, apid, cwd)
+        if exact:
+            return exact, ""
+        break
+
+    # 3. Folder lookup across the detected agent (or all 3 if run from a plain shell).
+    search_agents = [detected_agent] if detected_agent else list(AGENTS)
+    candidates: list[SessionInfo] = []
+    for ag in search_agents:
+        candidates.extend(find_candidates_by_cwd(ag, cwd))
+    candidates.sort(key=lambda s: (s.is_active, s.mtime), reverse=True)
+
+    if not candidates:
+        return None, f"No Claude/Codex/OpenCode session found in {cwd}. Pass a fingerprint: session-fingerprint load <agent>:<id>"
+    if len(candidates) == 1:
+        return candidates[0], ""
+
+    # Interactive TTY -> let the user pick via fzf; non-TTY (inside `!session-fingerprint`) -> newest with stderr note.
+    if sys.stdin.isatty() and sys.stdout.isatty() and shutil.which("fzf"):
+        rows: list[str] = []
+        by_idx: dict[str, SessionInfo] = {}
+        for i, s in enumerate(candidates[:12], 1):
+            badge = "[LIMIT HIT]" if s.is_rate_limited else "[active]"
+            rows.append(f"{i}\t{badge} {s.agent} · {s.title}  ({relative_time(s.limit_timestamp or s.mtime)})")
+            by_idx[str(i)] = s
+        picked = run_fzf(rows, header=f"Several sessions in {cwd}\nPick one (Esc to cancel)", prompt="Session > ")
+        if not picked:
+            return None, "Cancelled."
+        return by_idx.get(picked.split("\t", 1)[0].strip()), ""
+
+    chosen = candidates[0]
+    print(
+        f"# Matched newest {chosen.agent} session in {cwd}: \"{chosen.title}\" ({relative_time(chosen.limit_timestamp or chosen.mtime)})",
+        file=sys.stderr,
+    )
+    return chosen, ""
+
+
+# ---------------------------------------------------------------------------
+# Export
+# ---------------------------------------------------------------------------
+
+
+def get_git_summary(cwd: str) -> tuple[str, str, str]:
+    if not cwd or not Path(cwd).is_dir():
+        return "", "", ""
+
+    def git(*a: str) -> str:
+        try:
+            r = subprocess.run(["git", "-C", cwd, "--no-optional-locks", *a], capture_output=True, text=True, timeout=3, check=False)
+            return r.stdout.strip() if r.returncode == 0 else ""
+        except Exception:
+            return ""
+
+    branch = git("branch", "--show-current")
+    if not branch and not git("rev-parse", "--git-dir"):
+        return "", "", ""
+    lines = [ln for ln in git("status", "--short").splitlines() if not ln.startswith("## ")]
+    status = "\n".join(lines[:40]) + (f"\n... (+{len(lines) - 40} more files)" if len(lines) > 40 else "")
+    log = git("log", "--oneline", "-5")
+    return branch or "(detached)", status, log
+
+
+def render_export(s: SessionInfo, old_in: int = TOOL_INPUT_LIMIT, old_out: int = TOOL_OUTPUT_LIMIT, full: bool = False) -> str:
+    branch, status, log = get_git_summary(s.cwd)
+    tool_idx = [i for i, e in enumerate(s.events) if e.kind == "tool_call"]
+    recent_from = tool_idx[-RECENT_TOOL_CALLS] if len(tool_idx) > RECENT_TOOL_CALLS else 0
+    trimmed = (old_in, old_out) != (TOOL_INPUT_LIMIT, TOOL_OUTPUT_LIMIT) and recent_from > 0
+    agent_label = s.agent.capitalize()
+    out = [
+        f"# Session export: `{s.fingerprint}`",
+        "",
+        f"- **Agent**: {s.agent}",
+        f"- **Title**: {s.title}",
+        f"- **Folder**: `{s.cwd}`",
+        f"- **Source**: `{s.source_path}`",
+        f"- **Usage limit hit**: " + (f"yes, {relative_time(s.limit_timestamp)}: {s.limit_message}" if s.is_rate_limited else "no"),
+        f"- **Exported at**: `{now_iso()}`",
+    ]
+    if branch:
+        out.append(f"- **Git branch (now)**: `{branch}`" + (" (uncommitted changes below)" if status else " (clean tree)"))
+    out += [
+        "",
+        "> Saved messages are included; images and some agent context may be unavailable.",
+        "> " + ("Tool inputs and outputs are untrimmed." if full else "Long tool inputs and outputs are trimmed; use --full to include them."),
+        "> Re-check files and git yourself before editing.",
+    ]
+    if trimmed:
+        out.append(
+            f"> Long session: tool calls before the last {RECENT_TOOL_CALLS} are cut harder to fit; "
+            f"rebuild with `session-fingerprint load {s.fingerprint} --full` for all of them."
+        )
+    out.append("")
+    if status:
+        out += ["## Uncommitted changes (now)", fenced(status, "text"), ""]
+    if log:
+        out += ["## Recent commits (now)", fenced(log, "text"), ""]
+    if s.blocked_prompt:
+        out += ["## Unanswered last user message (hit the limit)", s.blocked_prompt.strip(), ""]
+
+    out += ["## Full conversation", ""]
+    n = 0
+    for i, e in enumerate(s.events):
+        recent = i >= recent_from
+        in_lim = TOOL_INPUT_LIMIT if recent else old_in
+        out_lim = TOOL_OUTPUT_LIMIT if recent else old_out
+        if full:
+            in_lim = out_lim = len(e.text)
+        t = short_time(e.timestamp)
+        when = f" · {t}" if t else ""
+        if e.kind == "user":
+            n += 1
+            out += [f"### [{n}] User{when}", e.text, ""]
+        elif e.kind == "assistant":
+            out += [f"### {agent_label}{when}", e.text, ""]
+        elif e.kind == "tool_call":
+            out += [f"#### Tool call: `{e.name}`{when}", fenced(clip_middle(e.text, in_lim)), ""]
+        elif e.kind == "tool_output":
+            if out_lim == 0:
+                out += [f"#### Tool output: `{e.name}` (omitted, {len(e.text)} chars)", ""]
+            else:
+                out += [f"#### Tool output: `{e.name}`", fenced(clip_middle(e.text, out_lim) or "(empty)"), ""]
+        elif e.kind == "reasoning":
+            out += [f"#### {agent_label} reasoning summary", clip(e.text, 4000), ""]
+        else:
+            out += [f"#### Note{when}", e.text, ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def write_export(s: SessionInfo, full: bool = False) -> Path:
+    for old_in, old_out in TRIM_LEVELS[:1] if full else TRIM_LEVELS:
+        content = render_export(s, old_in, old_out, full=full)
+        if len(content.encode("utf-8")) <= EXPORT_BUDGET_BYTES:
+            break
+    name = f"{s.agent}-{re.sub(r'[^A-Za-z0-9_-]', '', s.session_id)}.md"
+    for d in (EXPORTS_DIR, Path(tempfile.gettempdir()) / "session-fingerprint"):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            path = d / name
+            fd, tmp = tempfile.mkstemp(prefix=".export-", dir=d)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(content)
+                os.replace(tmp, path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            return path
+        except OSError:
+            continue
+    raise RuntimeError("Could not write the export anywhere (state dir and /tmp both failed).")
+
+
+def export_stats(path: Path, s: SessionInfo) -> str:
+    size = path.stat().st_size
+    users = sum(1 for e in s.events if e.kind == "user")
+    tools = sum(1 for e in s.events if e.kind == "tool_call")
+    return f"{size / 1024:.0f} KB, ~{size // 4:,} tokens, {users} user messages, {tools} tool calls"
+
+
+def cmd_load(args: argparse.Namespace) -> int:
+    session, err = resolve_fingerprint(args.fingerprint)
+    if not session:
+        print(f"session-fingerprint: {err}", file=sys.stderr)
+        return 1
+    path = write_export(session, full=args.full)
+    if args.stdout:
+        sys.stdout.write(path.read_text(encoding="utf-8"))
+        return 0
+    print(f"fingerprint: {session.fingerprint}")
+    print(f"title: {session.title}")
+    print(f"folder: {session.cwd}")
+    print(f"export: {path}")
+    print(f"size: {export_stats(path, session)}")
+    print("Read the whole export file (in chunks if needed) before continuing the work.")
+    if path.stat().st_size > EXPORT_BUDGET_BYTES:
+        print("It is very long: read it in chunks; the end (latest work) matters most.")
+    return 0
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    session, err = detect_session(args)
+    if err or session is None:
+        if err != "Cancelled.":
+            print(f"session-fingerprint: {err or 'No matching session.'}", file=sys.stderr)
+        return 0 if err == "Cancelled." else 1
+    print(session.fingerprint, flush=True)
+    if not args.no_copy:
+        copied, error = copy_clipboard(session.fingerprint)
+        if not copied:
+            print(f"# Not copied: {error}", file=sys.stderr)
+    return 0
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        prog="session-fingerprint",
+        description="Hand a Claude Code, Codex, or OpenCode session to another agent by fingerprint.",
+    )
+    sub = p.add_subparsers(dest="cmd")
+
+    sp_show = sub.add_parser("show", help="Print and copy this session's fingerprint.")
+    sp_show.add_argument("--cwd", help="Working directory to search.")
+    sp_show.add_argument("--agent", choices=AGENTS, help="Limit detection to this agent.")
+    sp_show.add_argument("--transcript", help="Use this fingerprint, ID, or transcript path.")
+    sp_show.add_argument("--no-copy", action="store_true", help="Don't copy the fingerprint to clipboard.")
+
+    sp_load = sub.add_parser("load", help="Export a session by fingerprint (<agent>:<id>), bare ID, or path.")
+    sp_load.add_argument("fingerprint")
+    sp_load.add_argument("--stdout", action="store_true", help="Print the full export instead of its path.")
+    sp_load.add_argument("--full", action="store_true", help="Include complete tool inputs and outputs.")
+
+    if not argv or argv[0] not in ("show", "load", "-h", "--help"):
+        if argv and (
+            FP_RE.match(argv[0])
+            or UUID_RE.fullmatch(argv[0])
+            or OPENCODE_ID_RE.match(argv[0])
+            or argv[0].endswith(".jsonl")
+        ):
+            argv = ["load", *argv]
+        else:
+            argv = ["show", *argv]
+    return p.parse_args(argv)
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    if args.cmd == "load":
+        return cmd_load(args)
+    return cmd_show(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

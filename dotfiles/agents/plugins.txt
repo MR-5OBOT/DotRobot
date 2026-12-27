@@ -1,4 +1,4 @@
-# Claude Code and Codex plugins. scripts/setup-claude.sh installs every line in both.
+# Claude Code and Codex plugins. scripts/setup-agents.sh installs every line in both.
 # <plugin@marketplace> <marketplace GitHub repo>
 ponytail@ponytail DietrichGebert/ponytail
 
