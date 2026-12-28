@@ -25,6 +25,7 @@ Shared by Claude Code, Codex, and OpenCode.
 - Simple English. Result first, then a short list, one line per item.
 - Show the full URL or absolute file path as the clickable link text. Keep it visible and copyable. Include the line number when linking to a specific line. Never replace the URL or path with a label like "here" or "open file".
 - No recaps, long reports or repeated info. Give details only when I ask.
+- When I ask for a full report, cover the whole session from the first request through the latest work. Use simple English and the usual numbered lists. Keep each item on one short line, up to about 300 characters. Include what was done, checked, pushed or deployed, and what remains, including failures, risks and unchecked work.
 - Never use tables. Claude and Codex use the same list style: a heading per group, then a numbered list, one line per item: `**#N** short problem — verdict, how often`.
 - Never cut errors, risks, failed tests or unchecked work to be short.
 - After every `git push`, end the reply with a one-line reminder to run `/clear` and start a fresh session.
