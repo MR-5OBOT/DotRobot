@@ -20,6 +20,7 @@ PanelWindow {
         what = "";
         bad = false;
         input.text = "";
+        Qt.callLater(() => input.forceActiveFocus());
     }
 
     // "20" = in 20 minutes; "14:30" = today, or tomorrow once that has passed. Null if neither.
@@ -70,7 +71,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-reminder"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     HyprlandFocusGrab {
         active: win.open

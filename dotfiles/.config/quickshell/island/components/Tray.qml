@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import "../Singletons"
 
@@ -27,6 +28,7 @@ Item {
     visible: tray.trayItems.length > 0
     implicitWidth: visible ? row.implicitWidth : 0
     implicitHeight: 24 * tray.s
+    onEnabledChanged: if (!enabled) menu.open = false
 
     function showMenu(item, anchorItem) {
         if (!item.hasMenu)
@@ -36,6 +38,8 @@ Item {
         var p = anchorItem.mapToItem(null, anchorItem.width / 2, anchorItem.height);
         menu.anchorX = p.x;
         menu.anchorY = p.y;
+        if (tray.barWindow)
+            tray.barWindow.popupOpen = true;
         menu.open = true;
     }
 
@@ -288,11 +292,14 @@ Item {
         property real anchorY: 0
 
         onOpenChanged: {
+            if (tray.barWindow)
+                tray.barWindow.popupOpen = open;
             if (!open) {
                 card.expandedIdx = -1;
                 opener.menu = null;
             }
         }
+        Component.onDestruction: if (open && tray.barWindow) tray.barWindow.popupOpen = false
 
         screen: tray.barWindow ? tray.barWindow.screen : null
         visible: open
@@ -300,8 +307,14 @@ Item {
 
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         WlrLayershell.namespace: "island-tray"
+
+        HyprlandFocusGrab {
+            active: menu.open
+            windows: [menu]
+            onCleared: menu.open = false
+        }
 
         anchors { top: true; left: true; right: true; bottom: true }
 

@@ -7,10 +7,10 @@ import "../components"
 
 /**
  * Standalone OSD overlay, fully decoupled from the pill. The pill never morphs
- * for volume/brightness/workspace flashes anymore; this capsule shows itself at
- * its final size, slides in from the left for workspaces or the top otherwise,
- * holds for the flash timeout, then retracts. Content stays at fixed geometry
- * the whole time, so the level bars never stretch with the transition.
+ * for volume/brightness/battery flashes anymore; this capsule shows itself at
+ * its final size, slides in from the top, holds for the flash timeout, then
+ * retracts. Content stays at fixed geometry the whole time, so the level bars
+ * never stretch with the transition.
  */
 Item {
     id: popup
@@ -18,7 +18,6 @@ Item {
     property real s: 1
     property string screenName: ""
     property bool suppressed: false
-    property bool expanded: false
 
     /**
      * 1 when the popup should dock flush to the screen top like the strip bar
@@ -29,7 +28,6 @@ Item {
     Behavior on topFlat { NumberAnimation { duration: Motion.morph; easing.type: Motion.easeMorph; easing.bezierCurve: Motion.morphCurve } }
 
     readonly property bool active: osd.flashing
-    readonly property bool workspace: osd.kind === "workspace"
     property real reveal: active ? 1 : 0
     Behavior on reveal {
         NumberAnimation {
@@ -41,19 +39,17 @@ Item {
     width: osd.desiredW
     height: osd.desiredH
 
-    // Retract through the same edge the popup is anchored to.
+    // Retract through the top edge the popup is anchored to.
     visible: reveal > 0.001
     transform: Translate {
-        x: popup.workspace ? (popup.reveal - 1) * popup.width : 0
-        y: popup.workspace ? 0 : (popup.reveal - 1) * popup.height
+        y: (popup.reveal - 1) * popup.height
     }
 
     Rectangle {
         anchors.fill: parent
         radius: 22 * s
-        topLeftRadius: popup.workspace ? 0 : 22 * s * (1 - topFlat)
-        topRightRadius: popup.workspace ? 22 * s : 22 * s * (1 - topFlat)
-        bottomLeftRadius: popup.workspace ? 0 : 22 * s
+        topLeftRadius: 22 * s * (1 - topFlat)
+        topRightRadius: 22 * s * (1 - topFlat)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.cardTop }
             GradientStop { position: 1.0; color: Theme.cardBot }
@@ -74,7 +70,7 @@ Item {
         width: parent.width
         r: 14 * popup.s
         color: Theme.cardTop
-        opacity: popup.workspace ? 0 : popup.topFlat
+        opacity: popup.topFlat
     }
 
     Osd {
@@ -87,6 +83,5 @@ Item {
         s: popup.s
         screenName: popup.screenName
         suppressed: popup.suppressed
-        expanded: popup.expanded
     }
 }

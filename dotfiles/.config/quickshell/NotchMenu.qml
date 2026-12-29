@@ -35,7 +35,8 @@ PanelWindow {
     mask: BarState.widgetMask
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    onOpenChanged: if (open) Qt.callLater(() => keySink.forceActiveFocus())
 
     HyprlandFocusGrab {
         active: win.open
@@ -70,6 +71,7 @@ PanelWindow {
         }
 
         Item {  // key sink — no text input in this menu
+            id: keySink
             focus: true
             Keys.onEscapePressed: win.open = false
             Keys.onReturnPressed: win.picked()

@@ -229,6 +229,7 @@ Scope {
             readonly property string surface: root.openMon === modelData.name ? root.openSurface : ""
             readonly property bool surfaceOpen: surface.length > 0
             readonly property bool modal: surfaceOpen || pill.held
+            property bool popupOpen: false
             readonly property rect toastHole: pill.detached
                 ? Qt.rect(pillRegion.x, pillRegion.y, pillRegion.width, pillRegion.height) : Qt.rect(0, 0, 0, 0)
 
@@ -269,8 +270,16 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: overlay.modal ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // OnDemand + focus grab instead of Exclusive: closing an exclusive layer
+            // after a workspace switch makes Hyprland jump back to the old workspace.
+            WlrLayershell.keyboardFocus: overlay.modal ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             WlrLayershell.namespace: "island"
+
+            HyprlandFocusGrab {
+                active: overlay.modal && !overlay.popupOpen
+                windows: [overlay]
+                onCleared: if (!overlay.popupOpen) root.close()
+            }
 
             anchors { top: true; left: true; right: true; bottom: true }
 
@@ -509,7 +518,7 @@ Scope {
                     barWindow: overlay
                     surface: overlay.surface
                     forcePinned: root.peekMon === overlay.modelData.name
-                    osdActive: osdPopup.active && !osdPopup.workspace
+                    osdActive: osdPopup.active
 
                     opacity: (overlay.monFullscreen && !overlay.modal && !pill.transientLive) ? 0 : (pill.osdActive ? 0 : 1)
                     Behavior on opacity {
@@ -536,12 +545,11 @@ Scope {
 
                 OsdPopup {
                     id: osdPopup
-                    x: workspace ? 0 : (parent.width - width) / 2
-                    y: workspace ? (parent.height - height) / 2 : overlay.dropFor(height)
+                    x: (parent.width - width) / 2
+                    y: overlay.dropFor(height)
                     s: overlay.s
                     screenName: overlay.modelData.name
-                    expanded: pill.expanded
-                    topFlat: workspace || y > 0 ? 0 : 1
+                    topFlat: y > 0 ? 0 : 1
                     suppressed: overlay.surfaceOpen || pill.held || (pill.toastActive && Notifs.toastCritical)
                 }
             }

@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import "../Singletons"
 import "../components"
@@ -10,7 +9,6 @@ Item {
     property real s: 1
     property string screenName: ""
     property bool suppressed: false
-    property bool expanded: false
     property bool flashing: false
     property string kind: "volume"
     property bool armed: false
@@ -25,39 +23,17 @@ Item {
     readonly property bool micMuted: source && source.audio ? source.audio.muted : false
     readonly property real micVolume: source && source.audio ? Math.max(0, Math.min(1, source.audio.volume)) : 0
 
-    readonly property real desiredW: kind === "workspace" ? 30 * s : 248 * s
-    readonly property real desiredH: kind === "workspace" ? Math.max(120 * s, wsIndicator.implicitWidth + 40 * s)
-        : 44 * s
+    readonly property real desiredW: 248 * s
+    readonly property real desiredH: 44 * s
 
     /**
-     * Active workspace name on this monitor. Any switch (Super+arrow,
-     * Super+wheel, clicking a dot) changes it, so flashing the workspace OSD
-     * here briefly shows the dots along the left edge. The arm timer
-     * swallows the initial populate, so login doesn't flash. Skipped while the
-     * pill is expanded: the hover/surface pill already shows the live dots with
-     * the active one marked, so the OSD would only be a redundant morph.
-     */
-    readonly property string activeWsName: {
-        var mons = Monitors.list;
-        for (var i = 0; i < mons.length; i++)
-            if (mons[i].name === screenName)
-                return mons[i].activeWorkspace ? mons[i].activeWorkspace.name : "";
-        return "";
-    }
-    onActiveWsNameChanged: if (activeWsName.length > 0 && !expanded) flash("workspace");
-
-    /**
-     * Every pill carries its own Osd but the volume/battery signals are
-     * global, so without this gate one keypress flashes every monitor at once.
-     * Workspace flashes skip it: those are already keyed to this screen's own
-     * active workspace.
+     * Every pill carries its own Osd but the volume/brightness/battery signals
+     * are global, so without this gate one keypress flashes every monitor at once.
      */
     readonly property bool onFocusedMonitor: Monitors.focusedName === screenName
 
     function flash(which) {
-        if (!armed || suppressed)
-            return false;
-        if (which !== "workspace" && !onFocusedMonitor)
+        if (!armed || suppressed || !onFocusedMonitor)
             return false;
         kind = which;
         flashing = true;
@@ -358,24 +334,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    Item {
-        id: workspaceRow
-        anchors.fill: parent
-        opacity: root.kind === "workspace" ? 1 : 0
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-
-        Workspaces {
-            id: wsIndicator
-            anchors.centerIn: parent
-            screenName: root.screenName
-            s: root.s
-            gap: 8 * root.s
-            rotation: 90
-            enabled: false
         }
     }
 }

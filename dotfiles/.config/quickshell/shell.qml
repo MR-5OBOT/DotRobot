@@ -2,6 +2,7 @@
 //@ pragma DefaultEnv QS_NO_RELOAD_POPUP=1
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import "island" as IslandShell
 import "island/Singletons" as Island
 
@@ -47,16 +48,21 @@ ShellRoot {
     // closes the widgets.
     readonly property var widgets: [notifications, launcher, clipboard, wallpicker, calc, powerProfile, keymaps, reminder, record]
 
+    function closeWidget(w) {
+        if (!w.open)
+            return;
+        if (w === launcher)
+            BarState.launcherOpen = false;   // these two keep their state in BarState
+        else if (w === calc)
+            BarState.calcOpen = false;
+        else
+            w.open = false;
+    }
+
     function closeWidgets(except) {
         for (const w of widgets) {
-            if (w === except || !w.open)
-                continue;
-            if (w === launcher)
-                BarState.launcherOpen = false;   // these two keep their state in BarState
-            else if (w === calc)
-                BarState.calcOpen = false;
-            else
-                w.open = false;
+            if (w !== except)
+                closeWidget(w);
         }
     }
 
@@ -81,6 +87,29 @@ ShellRoot {
         function onOpenSurfaceChanged() {
             if (island.openSurface.length > 0)
                 root.closeWidgets(null);
+        }
+    }
+
+    // Switching workspace (or moving focus to another monitor's workspace) closes
+    // any open widget or island panel so it does not linger over the new workspace.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "workspace" || event.name === "workspacev2"
+                || event.name === "activespecial" || event.name === "activespecialv2") {
+                island.close();
+                root.closeWidgets(null);
+            } else if (event.name === "focusedmon" || event.name === "focusedmonv2") {
+                const mon = event.data.split(",")[0];
+                if (island.openMon && island.openMon !== mon)
+                    island.close();
+                if (island.peekMon && island.peekMon !== mon)
+                    island.peekMon = "";
+                for (const w of root.widgets) {
+                    if (w.open && (!w.screen || w.screen.name !== mon))
+                        root.closeWidget(w);
+                }
+            }
         }
     }
 }

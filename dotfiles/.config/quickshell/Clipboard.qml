@@ -68,6 +68,7 @@ PanelWindow {
             input.text = "";
             list.positionViewAtBeginning();
             lister.running = true;
+            Qt.callLater(() => input.forceActiveFocus());
         }
     }
 
@@ -78,7 +79,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-clipboard"
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     IpcHandler {
         target: "clipboard"
