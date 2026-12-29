@@ -84,20 +84,21 @@ body {
 
     /* text colors */
     --text-0: var(--bg-4); /* text on colored elements */
-    --text-1: oklch(95% 0 0); /* other normally white text */
-    --text-2: oklch(85% 0 0); /* headings and important text */
-    --text-3: oklch(75% 0 0); /* normal text */
-    --text-4: oklch(60% 0 0); /* icon buttons and channels */
-    --text-5: oklch(40% 0 0); /* muted channels/chats and timestamps */
+    --text-1: oklch(93% 0 0); /* other normally white text */
+    --text-2: oklch(87% 0 0); /* headings and important text */
+    --text-3: oklch(78% 0 0); /* normal text */
+    --text-4: oklch(66% 0 0); /* icon buttons and channels */
+    --text-5: oklch(56% 0 0); /* muted channels/chats and timestamps */
 
     /* background and dark colors */
-    --bg-1: oklch(31% 0 0); /* dark buttons when clicked */
-    --bg-2: oklch(27% 0 0); /* dark buttons */
-    --bg-3: oklch(23% 0 0); /* spacing, secondary elements */
-    --bg-4: oklch(19% 0 0); /* main background color */
-    --hover: oklch(54% 0 0 / 0.1); /* channels and buttons when hovered */
-    --active: oklch(54% 0 0 / 0.2); /* channels and buttons when clicked or selected */
-    --active-2: oklch(54% 0 0 / 0.3); /* extra state for transparent buttons */
+    --bg-1: oklch(28% 0 0); /* dark buttons when clicked */
+    --bg-2: oklch(22% 0 0); /* dark buttons */
+    --bg-3: oklch(16% 0 0); /* menus, cards and code blocks, lifted off the black */
+    --bg-4: oklch(0% 0 0); /* panels and the gaps between them: pure black */
+    --hover: oklch(100% 0 0 / 0.07); /* channels and buttons when hovered */
+    --active: oklch(100% 0 0 / 0.12); /* channels and buttons when clicked or selected */
+    --active-2: oklch(100% 0 0 / 0.18); /* extra state for transparent buttons */
+    --selected: oklch(22% 0 0); /* the open channel, DM or tab: dark grey */
     --message-hover: var(--hover); /* messages when hovered */
 
     /* accent colors */
@@ -121,8 +122,8 @@ body {
 
     /* border colors */
     --border-light: var(--hover); /* general light border color */
-    --border: var(--active); /* general normal border color */
-    --border-hover: var(--accent-2); /* border color of panels when hovered */
+    --border: oklch(28% 0 0); /* general normal border color */
+    --border-hover: var(--border); /* border color of panels when hovered: no change, so only the focused pane stands out */
     --button-border: hsl(220, 0%, 100%, 0.1); /* neutral border color of buttons */
 
     /* base colors */
@@ -966,7 +967,7 @@ body {
     body,
     .theme-dark:not(.custom-user-profile-theme),
     .theme-light:not(.custom-user-profile-theme) {
-        --app-frame-background: var(--bg-3);
+        --app-frame-background: var(--bg-4);
         --app-frame-border: var(--border);
         --app-message-embed-secondary-text: var(--text-2);
         --background-accent: var(--bg-2);
@@ -1261,7 +1262,7 @@ body {
         --input-text-error-default: var(--text-3);
         --interactive-background-active: var(--active);
         --interactive-background-hover: var(--hover);
-        --interactive-background-selected: var(--active);
+        --interactive-background-selected: var(--selected);
         --interactive-icon-active: var(--text-3);
         --interactive-icon-default: var(--text-4);
         --interactive-icon-hover: var(--text-3);
@@ -1508,7 +1509,7 @@ body {
     }
 
     .bg_Fd0FEH /* main background */ {
-        background: var(--bg-3);
+        background: var(--bg-4);
     }
 
     .clickable_ybUK7Z .icon_ybUK7Z /* main top bar icons */,
@@ -1545,24 +1546,24 @@ body {
 
     .sidebarRegionScroller_jnk11m /* server and channel settings sidebar */,
     .sidebar_cR4ic2 /* user settings sidebar */ {
-        background-color: var(--bg-3);
+        background-color: var(--bg-4);
     }
     .side_6zZYhF .item_6zZYhF:hover /* settings tab */ {
         background-color: var(--bg-3) !important;
     }
     .side_6zZYhF .item_6zZYhF:active,
     .side_6zZYhF .item_6zZYhF.selected_6zZYhF {
-        background-color: var(--bg-2) !important;
+        background-color: var(--selected) !important;
     }
 
     /* User settings searchbar */
     .fixedContent_cR4ic2 {
         &::after {
-            background: linear-gradient(to bottom,var(--bg-3),transparent);
+            background: linear-gradient(to bottom,var(--bg-4),transparent);
         }
 
         .wrapper_UcGqzv {
-            background-color: var(--bg-4);
+            background-color: var(--bg-3);
         }
     }
 
@@ -1760,7 +1761,7 @@ body {
     }
 
     .divider_SY_P2T /* unread divider */ {
-        --divider-color: var(--accent-new);
+        --divider-color: var(--red-4);
     }
 
     .icon_M3qk4j > circle[fill="#C12A35"] /* server settings icon badge */ {
@@ -2549,7 +2550,7 @@ body {
 
 /* panel-labels.css */
 body {
-    --label-hover-color: var(--brand-360);
+    --label-hover-color: var(--label-color);
 }
 
 @property --panel-labels {
