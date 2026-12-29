@@ -1,5 +1,6 @@
-/* DiscorVim's colors follow Discord's (or your theme's) variables. */
-:root {
+/* DiscorVim's colors follow Discord's (or your theme's) variables. On body, not :root: themes set theirs on body, and
+   a variable read on :root would still be Discord's default blue. */
+body {
     --vc-font: var(--font-code, monospace);
     --vc-bg: var(--background-base-lowest, var(--background-tertiary, #111214));
     --vc-fg: var(--text-default, var(--text-normal, #dbdee1));
@@ -9,7 +10,7 @@
     --vc-border: var(--border-normal, rgb(128 128 128 / 25%));
     --vc-cursorline: var(--background-mod-subtle, rgb(128 128 128 / 10%));
     --vc-sel: var(--background-mod-strong, rgb(128 128 128 / 30%));
-    --vc-normal: var(--vc-accent);
+    --vc-normal: color-mix(in oklab, var(--vc-muted) 85%, transparent);
     --vc-visual: #a855f7;
     --vc-match: var(--text-link, #00a8fc);
     --vc-float-title: var(--vc-strong);
@@ -52,9 +53,13 @@
     background: var(--vc-cursorline) !important;
 }
 
-[data-discorvim-pane] {
-    outline: 1px solid var(--vc-normal);
-    outline-offset: -1px;
+/* the chat has the focus when no list does and nothing is being typed */
+[data-discorvim-pane],
+body:not(.discorvim-list-focused, .discorvim-insert) main [class*="messagesWrapper_"] {
+    /* as wide as the theme's panel border, so it covers all of it */
+    outline: var(--border-thickness, 1px) solid var(--vc-normal);
+    outline-offset: calc(-1 * var(--border-thickness, 1px));
+    --label-color: var(--vc-fg);
 }
 
 /* hidden panes (Space e / m, Space u s, zoom, narrow window). The header is left to Space u h, whose hiding keeps it
@@ -269,7 +274,7 @@
 .discorvim-picker-row[data-selected] {
     background: var(--vc-cursorline);
     color: var(--vc-strong);
-    outline: 1px solid var(--vc-accent);
+    outline: 1px solid var(--vc-normal);
     outline-offset: -1px;
 }
 
