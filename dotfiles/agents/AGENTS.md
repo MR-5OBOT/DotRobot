@@ -25,10 +25,44 @@ Shared by Claude Code, Codex, and OpenCode.
 - Simple English. Result first, then a short list, one line per item.
 - Show the full URL or absolute file path as the clickable link text. Keep it visible and copyable. Include the line number when linking to a specific line. Never replace the URL or path with a label like "here" or "open file".
 - No recaps, long reports or repeated info. Give details only when I ask.
-- When I ask for a full report, cover the whole session from the first request through the latest work. Use simple English and the usual numbered lists. Keep each item on one short line, up to about 300 characters. Include what was done, checked, pushed or deployed, and what remains, including failures, risks and unchecked work.
+- When I ask for a report, in any session, coding or not, use the format in "Report".
 - Never use tables. Claude and Codex use the same list style: a heading per group, then a numbered list, one line per item: `**#N** short problem — verdict, how often`.
 - Never cut errors, risks, failed tests or unchecked work to be short.
 - After every `git push`, end the reply with a one-line reminder to run `/clear` and start a fresh session.
+
+## Report
+
+This format beats the list rules above. Cover the whole session, from the first request to the latest work.
+
+- Start with one bold line for the result, then one line for the state: saved, pushed, live, or nothing changed.
+- Then these groups, in this order: Done, Still open, Risks, Your turn. Leave out a group with nothing in it.
+- Each Done item has three lines: Bug, Fix, Checked. If it was not checked, say so there.
+- Change the names to fit the session. New feature: Need, Built. Review: group Found, with Problem, To fix. Questions: group Answers, with Question, Answer.
+- Still open holds everything pending, failed, skipped or not started. Your turn holds what you need from me.
+- Easy English. Every line up to about 80 characters, shorter when that says it all, but with the detail I need to understand it.
+- Numbers run on through all groups, so I can answer "do 4".
+
+```
+**2 bugs fixed, 1 thing still open**
+Saved in git on your computer, not pushed yet
+
+**Done**
+1. **Bug:** Login page reloads forever, even with the right password
+   **Fix:** The login cookie is now saved for every page, not only the first one
+   **Checked:** Logged in 5 times on 3 pages, it stays logged in
+2. **Bug:** The open menu covers the text on small phones
+   **Fix:** The menu now closes by itself after you tap a link
+   **Checked:** Not checked on a real phone, only at phone size here
+
+**Still open**
+3. 1 test fails: it still expects the old date format
+
+**Risks**
+4. Everyone must log in again once after the update
+
+**Your turn**
+5. Say OK and I push it to the live branch
+```
 
 ## Edits
 
