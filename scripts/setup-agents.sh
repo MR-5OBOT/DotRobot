@@ -4,7 +4,7 @@ set -euo pipefail
 # Agent setup (offered by install.sh; also runnable standalone).
 # Checks for official Claude Code, Codex, and OpenCode CLIs, waits until you
 # install any missing ones and type "done", then links shared AGENTS.md,
-# statusline, ponytail config, the propsearch skill, and installs plugins.
+# statusline, ponytail config, and installs plugins.
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
@@ -101,14 +101,6 @@ link_instructions() {
   fi
 }
 
-# ~/.agents/skills is read by Codex; Claude Code and Antigravity (agy) have their own folders.
-link_skills() {
-  local dir
-  for dir in "${HOME}/.agents/skills" "${CLAUDE_DIR}/skills" "${HOME}/.gemini/config/skills"; do
-    symlink_path "${AGENTS_DOTFILES}/skills/propsearch" "${dir}/propsearch"
-  done
-}
-
 # Each plugins.txt line: <plugin@marketplace> <marketplace GitHub repo>.
 install_claude_plugins() {
   local plugin repo installed markets
@@ -167,7 +159,6 @@ main() {
     set_statusline
     link_ponytail_config
     link_instructions
-    link_skills
   fi
   if [[ "${1:-}" != --config-only ]]; then
     install_claude_plugins
