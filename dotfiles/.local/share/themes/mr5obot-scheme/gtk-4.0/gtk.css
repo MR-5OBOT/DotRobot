@@ -7,8 +7,7 @@
 
 @import url("resource:///org/gtk/libgtk/theme/Default/gtk-dark.css");
 
-/* Default-dark's hardcoded blues and greys, mapped to the paradise palette by scripts/gen-gtk4-colors.py */
-/* BEGIN gen-gtk4-colors.py */
+/* Default-dark's hardcoded blues and greys, mapped to the paradise palette */
 .background { background-color: #101010; }
 .view, iconview, textview > text { background-color: #0e0e0e; }
 .view:disabled, iconview:disabled, textview > text:disabled { background-color: #0f0f0f; }
@@ -332,7 +331,6 @@ emoji-completion-row emoji:focus, emoji-completion-row emoji:hover { background-
 @define-color wm_button_active_color_c hsl(from #101010 h calc(s * 0.9) calc(l * 0.9));
 @define-color content_view_bg #0e0e0e;
 @define-color text_view_bg #090909;
-/* END gen-gtk4-colors.py */
 
 /* paradise palette (extracted from gtk-3.0/gtk.css) */
 @define-color paradise_bg     #101010;

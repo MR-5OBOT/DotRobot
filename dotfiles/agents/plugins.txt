@@ -6,4 +6,4 @@ ponytail@ponytail DietrichGebert/ponytail
 # Skills: find-skills (npx skills add vercel-labs/skills; lands in ~/.agents/skills)
 #         bro (bash <(curl -fsSL https://raw.githubusercontent.com/luchasarie/bro-skill/main/install.sh); lands in ~/.claude/skills, ~/.codex/skills and ~/.config/opencode)
 # Codex: Ad Superpowers (~/.codex/config.toml)
-# OpenCode: opencode-antigravity-auth, superpowers (~/.config/opencode/opencode.jsonc)
+# OpenCode: @dietrichgebert/ponytail (~/.config/opencode/opencode.json)
