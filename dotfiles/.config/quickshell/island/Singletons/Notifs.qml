@@ -65,13 +65,6 @@ Singleton {
         return p.length > 0 && root.isCritical(p[p.length - 1]);
     }
 
-    readonly property int unread: {
-        var u = 0;
-        for (var i = 0; i < tracked.length; i++)
-            if (!seenIds[tracked[i].id]) u++;
-        return u;
-    }
-
     readonly property var groups: {
         var map = {};
         var order = [];

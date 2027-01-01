@@ -552,7 +552,6 @@ ShellRoot {
             WlrLayershell.namespace: "rishot"
 
             readonly property bool captureReady: ov.ready
-            readonly property string scrName: win.modelData.name
 
             readonly property var selLocal: root.globalSel
                 ? Coords.intersectRect(root.globalSel,

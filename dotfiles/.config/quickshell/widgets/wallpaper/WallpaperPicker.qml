@@ -648,7 +648,6 @@ Item {
             }
 
             readonly property real cellWidth: isVisuallyEnlarged ? (window.itemWidth * 1.5 + window.s(4)) : (window.itemWidth * 0.48 * sideScale)
-            readonly property real targetWidth: isVisuallyEnlarged ? (window.itemWidth * 1.5) : (window.itemWidth * 0.48 * sideScale)
             readonly property real targetHeight: isVisuallyEnlarged ? (window.itemHeight + window.s(30)) : (window.itemHeight * Math.max(0.62, Math.pow(0.90, Math.max(0, dist - 1))))
 
             width: isFailed ? 0 : cellWidth
@@ -667,7 +666,6 @@ Item {
                 id: skewedWrapper
                 anchors.centerIn: parent
 
-                readonly property real targetCenterIndex: view.currentIndex
                 anchors.horizontalCenterOffset: -(window.skewFactor * height) / 2
 
                 property real targetPadding: 0
