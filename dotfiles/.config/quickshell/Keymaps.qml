@@ -129,6 +129,7 @@ PanelWindow {
                         ["Prefix + Space", "Last tab"],
                         ["Prefix + Shift + R", "Rename tab"],
                         ["Prefix + G", "Lazygit in a new tab"],
+                        ["Prefix + S", "Switch agent: Claude, Codex, OpenCode"],
                         ["Prefix + R", "Reload kitty config"]
                     ]
                 }]
