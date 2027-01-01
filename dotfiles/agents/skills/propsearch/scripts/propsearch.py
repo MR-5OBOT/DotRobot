@@ -91,8 +91,8 @@ def page(url):
     if BLOCK.search(h) or len(" ".join(text + data)) < 1500:  # refused or drawn by JavaScript: open it in a plain browser
         h = chrome("--virtual-time-budget=20000", "--dump-dom", url)
         text, data = visible(h), embedded(h)
-    if not h or BLOCK.search(h) or len(" ".join(text + data)) < 200:
-        return None, f"BLOCKED or empty ({why or 'the site refused an automatic visit'})"
+    if not h or BLOCK.search(h) or len(" ".join(text + data)) < (1500 if why else 200):  # a refused page that stays short is an error page
+        return None, f"BLOCKED or empty ({why or 'nothing readable on the page'})"
     return "\n".join([*text, "", "== page data, hidden tabs included ==", *data]), ""
 
 
@@ -157,6 +157,12 @@ def on_page(quote, text):
     return all(parts) and re.search(r"(?<!\S)" + r"(?!\S)(?:(?!tab title).){0,1500}?(?<!\S)".join(parts) + r"(?!\S)", text)
 
 
+def near(quote, text):
+    """Is Morocco named in the quoted list or just around it?"""
+    i = text.find(norm(quote))
+    return i < 0 or "morocc" in text[max(0, i - 800):i + len(norm(quote)) + 800]
+
+
 def check(rep, pages):
     """Every shown value needs a quote that is on an official page and contains the same numbers."""
     bad, every = [], set()
@@ -177,6 +183,18 @@ def check(rep, pages):
         if proof and nums(shown) - have:
             bad.append(f"{where}: numbers missing from the quotes: {sorted(nums(shown) - have)}")
 
+    if not rep.get("morocco"):
+        bad.append("morocco is missing: say if the firm accepts people living in Morocco")
+    for m in rep.get("morocco", []):
+        where, status, proof = f"Morocco, {m['firm']}", m["status"], m.get("proof", [])
+        prove(where, [status, m.get("text", "")], proof)
+        named = any("morocc" in q.lower() for _, q in proof)
+        if status not in ("Accepted", "Not accepted", "Not on the banned list", "Not stated"):
+            bad.append(f"{where}: unknown status {status}")
+        elif status in ("Accepted", "Not accepted") and not named:
+            bad.append(f"{where}: '{status}' needs a quote that names Morocco")
+        elif status == "Not on the banned list" and any(near(q, pages.get(u, "")) for u, q in proof):
+            bad.append(f"{where}: Morocco is named in or right next to the quoted list, read it again")
     for p in rep.get("plans", []):
         prove(p["name"], [p["price"], p.get("max_loss") or "", p.get("daily_loss") or "", *p.get("targets", [])], p.get("proof", []))
     for s in rep.get("sheets", []):

@@ -27,6 +27,7 @@ h1{font-size:54px;margin:34px 0 12px}h2{font-size:44px;margin:30px 0 8px}h3{font
 .row>:first-child{color:var(--mid)}.head{border:0;padding:0 0 6px;color:var(--mid);font-size:13px}
 .same,.off,.off *{color:#8c8c8c}.new{font-weight:600}
 .rule{grid-template-columns:150px 96px 1fr}.diff{grid-template-columns:170px 1fr}.rule>strong,.diff>strong{font-weight:600;color:#fff}.off>strong{color:#8c8c8c}
+.ma{grid-template-columns:200px 180px 1fr;border-bottom:1px solid var(--line);margin-bottom:-1px}.ma strong{font-weight:600;color:#fff}.ma span{font-weight:600}
 .link{padding:7px 0;font-size:14px}
 </style></head><body>
 <script id="data" type="application/json">__DATA__</script>
@@ -48,7 +49,7 @@ function sheet(right,intro,rows,head=''){
 const P=D.plans||[],scale=Math.max(1,...P.map(p=>Math.max(p.max_loss||0,(p.targets||[]).reduce((a,b)=>a+b,0))))*1.04;
 const unit=(p,n)=>p.unit=='$'?'$'+n.toLocaleString('en'):n+'%',w=n=>n/scale*100+'%';
 const bars=P.some(p=>p.max_loss||(p.targets||[]).length);
-sheet('Checked '+D.checked,`<h1>${e(D.headline)}</h1><p class="sub">You asked: ${e(D.question)}</p>${D.note?`<p class="sub" style="margin-top:10px">${e(D.note)}</p>`:''}${P.some(p=>p.check)?'<p class="sub" style="margin-top:10px"><span class="hot">Orange</span> means the official pages disagree.</p>':''}`,
+sheet('Checked '+D.checked,`<h1>${e(D.headline)}</h1><p class="sub">You asked: ${e(D.question)}</p>${D.note?`<p class="sub" style="margin-top:10px">${e(D.note)}</p>`:''}${(D.morocco||[]).length?`<div style="margin-top:20px">${D.morocco.map(m=>`<div class="row ma"><strong>${D.morocco.length>1?e(m.firm)+' from Morocco':'From Morocco'}</strong><span class="${m.status=='Not accepted'?'hot':''}">${e(m.status)}</span><p>${e(m.text)}</p></div>`).join('')}</div>`:''}${P.some(p=>p.check)?'<p class="sub" style="margin-top:10px"><span class="hot">Orange</span> means the official pages disagree.</p>':''}`,
  P.map(p=>{const d=p.daily_loss||0,m=p.max_loss||0;return `<div class="plan"><div><b class="n ${p.check?'hot':''}">${e(p.price)}</b><span>${e(p.name)}</span></div>
  <div class="side l">${m?`<div class="bar m" style="width:${w(Math.max(m-d,0))}">${unit(p,m)}</div>`:''}${d?`<div class="bar d" style="width:${w(d)}">${unit(p,d)}</div>`:''}</div>
  <div class="side">${(p.targets||[]).map(x=>`<div class="bar t" style="width:${w(x)}">${unit(p,x)}</div>`).join('')}</div></div>`}),
