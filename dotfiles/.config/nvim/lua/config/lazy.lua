@@ -34,7 +34,6 @@ require("lazy").setup({
 	{ import = "plugins" },
 	{ import = "plugins.lsp" },
 	{ import = "plugins.helpers" },
-	{ "folke/neoconf.nvim", cmd = "Neoconf" },
 	{
 		"folke/lazydev.nvim",
 		ft = "lua", -- lazy-load on Lua files
