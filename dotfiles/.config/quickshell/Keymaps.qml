@@ -111,6 +111,7 @@ PanelWindow {
                     binds: [
                         ["Alt + H J K L", "Switch pane / nvim split (no prefix)"],
                         ["Prefix + | / -", "Split side by side / stacked"],
+                        ["Prefix + V", "Rotate the split: side by side / stacked"],
                         ["Alt + Ctrl + H J K L", "Resize pane (no prefix)"],
                         ["Prefix + Z", "Zoom pane in / out (tab shows Z)"],
                         ["Alt + X", "Close pane, whatever runs in it (asks)"],
