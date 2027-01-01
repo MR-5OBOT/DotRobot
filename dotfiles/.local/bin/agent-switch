@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Continue the agent session of a kitty pane in Claude Code, Codex or OpenCode.
+
+Prefix+S (kitty/workflow.conf) opens this in a small floating window. The new agent
+starts beside the old one and gets the session's fingerprint as its first message.
+
+  agent-switch <kitty window ID>
+  agent-switch --test
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+# Command that takes the first message as its last argument.
+AGENTS = {
+    "claude": ("Claude Code", ["claude"]),
+    "codex": ("Codex", ["codex"]),
+    "opencode": ("OpenCode", ["opencode", "--prompt"]),
+}
+
+
+def load_fingerprint():
+    sys.dont_write_bytecode = True
+    path = str(Path(__file__).resolve().with_name("session-fingerprint"))
+    spec = spec_from_loader("session_fingerprint", SourceFileLoader("session_fingerprint", path))
+    module = sys.modules[spec.name] = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def stop(message):
+    print(message)
+    input("\nPress Enter to close ")
+    sys.exit(1)
+
+
+def kitten(*args):
+    r = subprocess.run(["kitten", "@", *args], capture_output=True, text=True)
+    if r.returncode:
+        stop(f"kitty: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def resize(height):
+    """The Hyprland rule fits two rows; the list of sessions needs more."""
+    title = f"agent-switch {os.getpid()}"  # tells this menu from any other one that is open
+    print(f"\033]2;{title}\a", end="", flush=True)
+    for _ in range(20):  # wait until the window is on screen with that title
+        if title in subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True).stdout:
+            action = f"hl.dsp.window.resize({{ window = 'title:^({title})$', x = 560, y = {height} }})"
+            subprocess.run(["hyprctl", "dispatch", action], capture_output=True)
+            return
+        time.sleep(0.05)
+
+
+def menu(title, rows):
+    """The picked row, or "" on Esc. The first row is selected."""
+    return subprocess.run(
+        ["fzf", "--height=100%", "--layout=reverse", "--border=rounded", "--border-label", f" {title} ",
+         "--no-sort", "--no-input", "--cycle", "--pointer=>", "--gutter= ", "--highlight-line"],
+        input="\n".join(rows), text=True, stdout=subprocess.PIPE,
+    ).stdout.strip()
+
+
+def main(win):
+    sf = load_fingerprint()
+    pick_session = sf.run_fzf
+
+    def tall_pick(*args, **kwargs):
+        resize(320)
+        picked = pick_session(*args, **kwargs)
+        resize(120)
+        return picked
+
+    sf.run_fzf = tall_pick
+    pane = json.loads(kitten("ls", "--match", f"id:{win}"))[0]["tabs"][0]["windows"][0]
+    procs = sorted(pane["foreground_processes"], key=lambda p: p["pid"])
+    if not procs:
+        stop("This pane is empty.")
+    cwd = procs[0]["cwd"] or pane["cwd"]
+    session, err = sf.detect_session(
+        sf.parse_args(["show", "--cwd", cwd, "--title", pane["title"], "--pid", *(str(p["pid"]) for p in procs)])
+    )
+    if err == "Cancelled.":
+        return
+    if session is None:
+        stop(err)
+
+    name = AGENTS[session.agent][0]
+    working = session.is_working and not session.is_rate_limited
+    if working and menu(f"{name} is still working. Switch anyway?", ["No, wait", "Yes, switch"]) != "Yes, switch":
+        return
+
+    others = {label: cmd for a, (label, cmd) in AGENTS.items() if a != session.agent and shutil.which(a)}
+    picked = menu(f"Continue this {name} session in", list(others))
+    if not picked:
+        return
+    kitten("goto-layout", "--match", f"window_id:{win}", "splits")  # a zoomed tab would hide the split
+    new = kitten("launch", "--match", f"window_id:{win}", "--next-to", f"id:{win}", "--location=vsplit",
+                 "--cwd", cwd, "--hold", "--keep-focus", *others[picked], session.fingerprint)
+
+    answers = ["No", "Yes"] if working else ["Yes", "No"]
+    if menu(f"Close the old {name} session?", answers) == "Yes":
+        kitten("close-window", "--match", f"id:{win}")
+    kitten("focus-window", "--match", f"id:{new}")
+
+
+def test():
+    """Codex is working only after a task starts and before it completes or is aborted."""
+    sf = load_fingerprint()
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl") as f:
+        for event, working in (("none", False), ("task_started", True), ("task_complete", False),
+                               ("task_started", True), ("turn_aborted", False)):
+            f.write(json.dumps({"type": "event_msg", "payload": {"type": event}}) + "\n")
+            f.flush()
+            assert sf.parse_codex_session(Path(f.name), {}).is_working is working, event
+    print("ok")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        test()
+    elif len(sys.argv) == 2 and sys.argv[1].isdigit():
+        main(sys.argv[1])
+    else:
+        sys.exit(__doc__)
